@@ -244,6 +244,8 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
   start-up error stopped every import (Windows was green). `src/__init__.py` now marks the module
   missing when PortAudio cannot start: MediaPipe skips its audio part (unused) and Willy's voice
   reports itself unavailable, so a PC with broken sound still opens the app, with his bubble only.
+- The Linux runner then also missed `libGLESv2.so.2`, which MediaPipe's pose model needs there: the
+  workflow installs `libgles2` with the other system libraries.
 
 ## To test on the PC
 
