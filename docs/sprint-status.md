@@ -239,6 +239,11 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
 - Found while building Phase 11: with large text, "Normalement" ran under the − button of the settings
   (when no one-line size fitted, the two-line fallback drew a lone long word larger than the
   smallest size tried). The fallback now never exceeds that size and shrinks such a word to its box.
+- Found at the finish: CI on Linux had been red since 23 Nov. MediaPipe imports `sounddevice`, which
+  starts PortAudio as it is imported; the Linux runner has PortAudio but no sound server, so the
+  start-up error stopped every import (Windows was green). `src/__init__.py` now marks the module
+  missing when PortAudio cannot start: MediaPipe skips its audio part (unused) and Willy's voice
+  reports itself unavailable, so a PC with broken sound still opens the app, with his bubble only.
 
 ## To test on the PC
 
