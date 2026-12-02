@@ -33,7 +33,7 @@ Updated after every phase.
 - Installed there: `pose_landmarker_full.task`, `pose_landmarker_lite.task`, `hand_landmarker.task`,
   `fr_FR-tom-medium` and `en_US-ryan-medium`. Python 3.13 on Windows (see `constraints-windows-py313.txt`).
 - No shell on the PC this run, so files are synced by copying.
-- Last synced: the end of Phase 9 (the commit that adds this line); updated after each phase.
+- Last synced: the end of Phase 11 (the commit that adds this line); updated after each phase.
 
 ## Baseline (before)
 
