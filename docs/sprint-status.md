@@ -8,6 +8,9 @@ Updated after every phase.
 - Optional parts: **new silhouette body (Phase 11)** only. Not built: offline voice
   commands (5.2), Darija text (10.4), Windows installer (8.2).
 - Second exercise: **both arms sideways** (same front camera).
+- Asked on 2 Dec ("do phase 10 but without darija"): the rest of Phase 10, so the other 10.1
+  option, **arm forward (shoulder flexion) with the camera beside the patient**, as a third
+  exercise. Darija (10.4) stays out.
 - Physio settings: **default PIN 0000**, changeable in settings.
 
 ## Progress
@@ -24,7 +27,7 @@ Updated after every phase.
 | 7 Validation tools | done | protocol EN/FR with consent form, recorder, report, rotation chart |
 | 8 Ready to share | done | licences with 6 blockers and their options, journal and error screen; 8.2 not chosen |
 | 9 Willy polish | done | mouth follows the voice, points and looks at each zone, idle variety, pronunciation pass, express tour, chattiness |
-| 10 More for patients | done | both arms sideways, accessibility page, week dots and badges; 10.4 not chosen |
+| 10 More for patients | done | both arms sideways, arm forward with the camera at the side (2 Dec), accessibility page, week dots and badges; 10.4 not chosen |
 | 11 New silhouette body | done, waiting for approval | half-body framing (Marwane, 27 Nov); CC0 MakeHuman bodies (woman, man) in the physio settings, the current body stays the default; before/after sheet sent |
 
 ## Desktop folder
@@ -33,7 +36,7 @@ Updated after every phase.
 - Installed there: `pose_landmarker_full.task`, `pose_landmarker_lite.task`, `hand_landmarker.task`,
   `fr_FR-tom-medium` and `en_US-ryan-medium`. Python 3.13 on Windows (see `constraints-windows-py313.txt`).
 - No shell on the PC this run, so files are synced by copying.
-- Last synced: the end of Phase 11 (the commit that adds this line); updated after each phase.
+- Last synced: the arm-forward exercise, 2 Dec (the commit that adds this line); updated after each phase.
 
 ## Baseline (before)
 
@@ -189,8 +192,28 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
   old tests pass untouched). Profiles are now schema 3: one plan per exercise (a version 2 plan
   becomes the abduction plan); the physio picks the exercise in the settings' first row. Lines that
   speak of one arm got a `both:` wording (27, checked by the pronunciation pass), not a template
-  field, so each sentence reads naturally in both languages. Not done: the 10.1 alternative "arm
-  forward" (not chosen).
+  field, so each sentence reads naturally in both languages. The 10.1 alternative "arm forward"
+  was added on 2 Dec (next entry).
+- Phase 10.1, arm forward (flexion), camera beside the patient (`config/exercises/flexion.yaml`,
+  short name "Bras devant"): the angle is the 2D angle between the trunk line (shoulder to hip) and
+  the upper arm, on the side nearest the camera, which is the plane of the movement; an arm behind
+  the body (opposite the nose) reads 0, so an extension never counts. Side-on means the two
+  shoulders are closer than 0.45 trunk lengths in the image (facing the camera it is about 0.75);
+  the side nearest the camera is told by MediaPipe's estimated depth when the two shoulders differ
+  by more than 0.05, else by visibility (the far side is partly hidden). Facing the camera gives
+  "Tournez-vous de côté" (E3.11), the other arm toward the camera "Faites demi-tour" (E3.12), a
+  missing shoulder, elbow or hip E3.13. Calibration uses the side seen; the shrug scale is 0.75 x the
+  trunk length (the usual shoulder-width-to-trunk ratio, so the 12 % threshold keeps its meaning).
+  Drift out of the plane cannot be seen side-on: it is not measured and not counted as a missing
+  measure (`state_machine.unmeasured`; blank in the logs and the export). No silhouette side-on (it
+  is drawn facing the camera): the tour checks the side seen instead (S4.12, then the E3.11-13
+  advice) and skips the silhouette button. Willy got 27 side-on layers rendered with the sprite
+  tool (headless Chrome worked), with his own anchor points for the demo's circles; the 3D coach
+  and the patient's figure turn a quarter and raise the arm forward (side-on the figure shows the
+  measured angle: two overlapping shoulders cannot be retargeted). 15 lines got a `forward:`
+  wording; the pronunciation pass now reads every variant. The other two exercises are unchanged
+  (all their tests pass untouched, apart from one settings test that now steps back instead of
+  forward to return to one arm, since three exercises go round).
 - Phase 9.2: Willy points from the shoulder on the zone's side at the angle of the line to the
   zone's centre (0 down, 90 level, 160 at most, 30 at least so a point downward is still seen);
   more faithful than a fixed "higher zone, higher arm" scale, and the same rule works for the big
@@ -249,6 +272,13 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
 
 ## To test on the PC
 
+- After the arm-forward exercise (2 Dec): Réglages kiné (0000) → Exercice: "Bras devant", save.
+  Put the camera beside you at shoulder height, about 2 m away, and stand side-on with the chosen
+  arm toward the camera. Check that facing the camera makes Willy say "Tournez-vous de côté", that
+  turning the other way makes him say "Faites demi-tour", that a raise in front of you is counted
+  and its angle looks right (90 deg = arm level), and that leaning back gives "Gardez le tronc
+  droit". Swinging the arm behind you must count nothing. Look at Willy and the 3D coach: both
+  side-on, raising the arm forward. Then go back to "Un bras": everything as before.
 - After Phase 11: Réglages kiné (0000) → "Écran et voix" → "Corps de la silhouette": choose
   "Nouvelle, femme", save, open the camera view (V) and the silhouette (G). Check that the head
   sits near the top and the hands just above the bottom, that the outline turns green when your

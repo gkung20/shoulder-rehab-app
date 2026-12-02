@@ -98,6 +98,17 @@ EN = {
     "Levez doucement les deux bras sur les côtés pour commencer le mouvement.":
         "Gently raise both arms out to the sides to start the movement.",
     "Levez, maintenez, puis ramenez les bras au repos.": "Raise, hold, then bring your arms back to rest.",
+    # Guidance for the arm raised forward, camera beside the patient (src.dashboard.FORWARD_TEXT)
+    "Mettez-vous de profil, le bras travaillé du côté de la caméra. Choisissez votre bras, puis commencez.":
+        "Stand side-on, your working arm nearest the camera. Choose your arm, then start.",
+    "Replacez l’épaule, le coude et la hanche du côté de la caméra dans l’image.":
+        "Bring the shoulder, elbow and hip on the camera's side back into the picture.",
+    "Votre épaule est repérée. Le coude doit aussi rester visible.":
+        "Your shoulder is found. Your elbow must stay in view too.",
+    "Montez doucement devant vous, vers votre zone de mouvement.":
+        "Raise it gently in front of you, toward your movement zone.",
+    "Levez doucement le bras devant vous pour commencer le mouvement.":
+        "Gently raise your arm in front of you to start the movement.",
     "Deux bras": "Both arms",
     "Montez les deux bras à la même hauteur": "Raise both arms to the same height",
     "Modèle rapide utilisé (ce PC est lent pour le modèle précis)":
@@ -124,6 +135,8 @@ EN = {
     "Exemple à votre rythme": "Example at your pace",
     "Paume et doigts suivis": "Palm and fingers tracked",
     "Main absente : bras au repos": "No hand visible: arm at rest",
+    "De profil · angle mesuré": "Side-on · measured angle",
+    "De profil : l'autre bras n'est pas suivi": "Side-on: the other arm is not tracked",
     "RÉPÉTITIONS": "REPETITIONS",
     "Comptées au retour au repos": "Counted back at rest",
     "Son indisponible. Suivez le texte.": "Sound unavailable. Follow the text.",

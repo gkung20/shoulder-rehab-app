@@ -178,6 +178,37 @@ BOTH_ARMS_TEXT={
         "Levez doucement les deux bras sur les côtés pour commencer le mouvement.",
     "Levez, maintenez, puis ramenez le bras au repos.":"Levez, maintenez, puis ramenez les bras au repos.",
 }
+# Arm raised forward, camera beside the patient (Phase 10.1): the same guidance, side-on.
+FORWARD_TEXT={
+    "Gardez les deux épaules et le coude visibles. Choisissez votre bras, puis commencez.":
+        "Mettez-vous de profil, le bras travaillé du côté de la caméra. Choisissez votre bras, puis commencez.",
+    "Replacez les deux épaules et le coude du bras suivi dans l’image.":
+        "Replacez l’épaule, le coude et la hanche du côté de la caméra dans l’image.",
+    "Vos épaules sont repérées. Le coude du bras suivi doit aussi rester visible.":
+        "Votre épaule est repérée. Le coude doit aussi rester visible.",
+    "Montez doucement sur le côté, vers votre zone de mouvement.":
+        "Montez doucement devant vous, vers votre zone de mouvement.",
+    "Levez doucement le bras sur le côté pour commencer le mouvement.":
+        "Levez doucement le bras devant vous pour commencer le mouvement.",
+}
+
+
+def exercise_text(processor):
+    """The guidance wording for the processor's exercise: {French: French} (empty for one arm sideways)."""
+    if getattr(processor,"arm",None) == "both":
+        return BOTH_ARMS_TEXT
+    return FORWARD_TEXT if getattr(processor,"side_view",False) else {}
+
+
+def side_turn(analysis,processor,lang="fr"):
+    """Side-on (arm forward), facing the camera or showing it the other arm: the screen gives Willy's
+    advice (E3.11, E3.12) as a title and a sentence, before any other guidance; else None."""
+    cue=getattr(analysis,"cue",None)
+    if not getattr(processor,"side_view",False) or getattr(cue,"code",None) not in ("side_on","wrong_side"):
+        return None
+    head,_,rest=shared_script().text(cue_line_id(cue),lang).partition(":")
+    rest=rest.strip()
+    return head.strip(), rest[:1].upper()+rest[1:], "CADRAGE"
 
 
 def patient_guidance(analysis,mode,processor,lang="fr",sets=None,now=0.,override=None):
@@ -185,9 +216,8 @@ def patient_guidance(analysis,mode,processor,lang="fr",sets=None,now=0.,override
     if override is not None:
         return override
     guidance=_guidance(analysis,mode,processor,lang,sets,now)
-    if getattr(processor,"arm",None) == "both":
-        return tuple(BOTH_ARMS_TEXT.get(text,text) for text in guidance)
-    return guidance
+    wording=exercise_text(processor)
+    return tuple(wording.get(text,text) for text in guidance)
 
 
 def _guidance(analysis,mode,processor,lang,sets,now):
@@ -202,6 +232,9 @@ def _guidance(analysis,mode,processor,lang,sets,now):
         return "En pause", "Le comptage est arrêté. Reprenez quand vous voulez.", "SÉANCE EN PAUSE"
     if mode == "finished":
         return "Séance terminée", "Consultez les mesures ou commencez une nouvelle séance.", "BILAN"
+    turn=side_turn(analysis,processor,lang)
+    if turn is not None:
+        return turn
     if analysis.status == "CALIBRATION":
         return "Gardez le bras baissé", "Restez au repos quelques instants pendant le réglage.", "PRÉPARATION"
     if analysis.status in ("SUIVI PERDU","POSITION A AJUSTER"):
@@ -212,8 +245,9 @@ def _guidance(analysis,mode,processor,lang,sets,now):
         return "Baissez le bras", "Repartez de la position de repos.", "POSITION DE DÉPART"
     if analysis.cue.level.value == "WARNING":
         line_id=cue_line_id(analysis.cue)
-        both=getattr(processor,"arm",None) == "both"  # the line's own both-arm wording
-        title=(shared_script().text(line_id,lang) if line_id and (lang == "en" or both) else spoken_french(analysis.cue))
+        # the line's own wording for both arms or for the arm forward
+        other=getattr(processor,"arm",None) == "both" or getattr(processor,"side_view",False)
+        title=(shared_script().text(line_id,lang) if line_id and (lang == "en" or other) else spoken_french(analysis.cue))
         return title.split(".")[0], "Ajustez doucement la position, sans forcer.", "AJUSTEMENT"
     if analysis.phase == ExercisePhase.RISING:
         return "Levez le bras", "Montez doucement sur le côté, vers votre zone de mouvement.", "EN COURS"
@@ -414,7 +448,9 @@ def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_ena
         p.text((54,150),"Démonstration",16)
         resting=getattr(avatar_stage,'resting_sides',set())
         partial=isinstance(resting,set) and len(resting)==1
-        label=("Suivi partiel · bras au repos" if tracked and partial else "En direct" if tracked
+        side=getattr(processor,"side_view",False)  # arm forward: the figure shows the measured angle
+        label=("De profil · angle mesuré" if tracked and side else
+               "Suivi partiel · bras au repos" if tracked and partial else "En direct" if tracked
                else "Au repos · aucun suivi")
         p.text((472,150),label,15)
         # A framing preview remains visible, without covering the moving arms.
@@ -424,7 +460,8 @@ def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_ena
         canvas.paste(Image.fromarray(cv2.cvtColor(thumb,cv2.COLOR_BGR2RGB)),p.point(L.CAMERA_THUMBNAIL.x0,L.CAMERA_THUMBNAIL.y0))
         p.text((54,570),"Exemple à votre rythme",12,MUTED)
         detailed=getattr(avatar_stage,'detailed_hands',0)
-        p.text((550,570),"Paume et doigts suivis" if isinstance(detailed,int) and detailed>0
+        p.text((550,570),"De profil : l'autre bras n'est pas suivi" if side else
+               "Paume et doigts suivis" if isinstance(detailed,int) and detailed>0
                else "Main absente : bras au repos",12,MUTED)
 
     p.rule(892,132,892,706)
@@ -484,7 +521,7 @@ def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_ena
         p.wrap((32,701),note,825,13,MUTED,max_lines=1)
     else:
         footer="Levez, maintenez, puis ramenez le bras au repos."
-        p.text((32,674),BOTH_ARMS_TEXT[footer] if processor.arm == "both" else footer,16,MUTED)
+        p.text((32,674),exercise_text(processor).get(footer,footer),16,MUTED)
 
     if help_visible:
         p.rect((52,152,840,582),fill=BG,outline=LINE)

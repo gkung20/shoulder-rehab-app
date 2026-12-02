@@ -35,6 +35,10 @@ PLACEMENT_LINES = {
     "Approchez-vous un peu": ("S4.05", 0), "Reculez un peu": ("S4.06", 0),
     "Décalez-vous vers la gauche": ("S4.07", 0), "Décalez-vous vers la droite": ("S4.07", 1),
     "Montez un peu la caméra": ("S4.08", 0), "Baissez un peu la caméra": ("S4.08", 1),
+    # Camera beside the patient (arm forward): the side-on checks (src.session_processor.side_placement)
+    "Mettez-vous de profil devant la camera": ("E3.11", 0),
+    "Faites demi-tour : le bras travaille cote camera": ("E3.12", 0),
+    "Montrez l'epaule, le coude et la hanche cote camera": ("E3.13", 0),
 }
 
 # The tour's stages, shown as dots in Willy's bubble (Phase 9.4).
@@ -565,14 +569,19 @@ class WillyDirector:
         yield _Speech()
 
     # ------------------------------------------------------------------ Scenario 4: camera
+    def _side_view(self):
+        return bool(getattr(self.ctx.processor, "side_view", False))
+
     def _camera_setup(self):
-        self.allowed = ("silhouette",)
-        self.want_avatars, self.want_silhouette = False, True
+        # Side-on (arm forward) there is no silhouette: Willy checks the side he sees instead (S4.12).
+        side = self._side_view()
+        self.allowed = () if side else ("silhouette",)
+        self.want_avatars, self.want_silhouette = False, not side
         for line_id in ("S4.01", "S4.02", "S4.03"):
             self.say(line_id)
             yield _Speech()
         self.wants_tracking = True
-        self.say("S4.04", buttons=self._next())
+        self.say("S4.12" if side else "S4.04", buttons=self._next())
         unseen_since = self.clock()
         advice, advice_since, said_advice, said_at, warned = None, 0., None, self.clock(), False
         while True:
@@ -601,6 +610,8 @@ class WillyDirector:
                 self.say(line_id, choice=option, buttons=self._next())
                 said_advice, said_at = advice, now
         self.wants_tracking = False
+        if side:
+            return
         self.say("S4.10", spotlight="silhouette_button", buttons=self._next())
         yield _Choice(("next",))
 

@@ -13,6 +13,7 @@ avec `--no-avatars` et dans la page Streamlit (barre latérale + tableau de bord
 | Rien ne se passe | Cligne des yeux toutes les 3 à 6 s ; après 13 à 28 s de calme, jette un coup d’œil vers l’image du patient, puis s’étire ou salue (l’un des deux toutes les 30 à 60 s), jamais deux fois la même chose de suite |
 | Visite de l’écran | Montre la zone éclairée avec le bras de son côté, d’autant plus haut qu’elle est haute, et tourne la tête vers elle |
 | Exercice à deux bras | Suit les deux bras du patient (chacun de son côté de l’écran) et montre l’exercice avec ses deux bras |
+| Bras devant (caméra à côté) | Se met **de profil**, tourné vers la gauche de l’écran : il lève le bras devant lui à l’angle mesuré, et le montre ainsi pendant la démonstration ; il se retourne de face pour saluer, fêter une répétition ou s’étirer |
 | Calibration, cadrage, suivi perdu | Reste calme, bras baissés |
 | Mouvement | Lève le **même bras que le patient, du même côté de l’écran** (miroir), à l’angle d’abduction déjà mesuré |
 | Maintien atteint | Yeux souriants |
@@ -31,6 +32,7 @@ le comptage ou l’évaluation.
 | --- | --- |
 | `assets/willy/lines.yaml` | Toutes les répliques, anglais et français, par ID (S1.01 à S8.14, E1 à E7) |
 | `assets/willy/lines.yaml` (`both:`) | Pour l’exercice à deux bras, 27 répliques ont une variante qui parle « des bras » ; l’app la choisit (`shared_script().variant = "both"`) |
+| `assets/willy/lines.yaml` (`forward:`) | Pour le bras devant, 15 répliques ont une variante « devant vous » / « de profil » (`variant = "forward"`) ; E3.11 à E3.14 et S4.12 sont propres à la caméra à côté |
 | `assets/willy/pronounce.yaml` | Réécritures pour la voix seule (« Willy » à la française, unités, symboles) ; l’écran garde la réplique |
 | `src/willy_lines.py` | Lit les répliques, remplit `{n}`, `{name}`, `{tip}`, `{droit / gauche}`, singulier |
 | `src/willy_tour.py` | Le « metteur en scène » : visite guidée (scénarios 1 à 7), répliques uniques du scénario 8, lignes du quotidien |
@@ -80,11 +82,17 @@ dans tous les cas, la transformation de Willy est appliquée.
 
 ## Rendu
 
-Willy n’utilise pas le moteur 3D : `src/willy.py` assemble 72 calques PNG
-pré-rendus (`assets/willy/`, ~1,6 Mo) avec NumPy/OpenCV (quelques ms par image).
+Willy n’utilise pas le moteur 3D : `src/willy.py` assemble 99 calques PNG
+pré-rendus (`assets/willy/`, ~2 Mo) avec NumPy/OpenCV (quelques ms par image).
 Tête (de face, ou tournée de 20° vers la gauche ou la droite de l’écran :
 `head_…_lookL` / `_lookR`), bras gauche/droit (0–160° par pas de 10°, plus 5 images
 de salut) et corps sont superposés ; la tête s’incline autour du cou.
+
+De profil (exercice « bras devant ») : `side_body` (le corps, avec le bras du fond
+baissé), `side_head_<yeux>_<bouche>` (9 têtes) et `side_armR_000` à `side_armR_160`
+(le bras proche levé devant lui) ; `WillyPose.side` choisit ces calques. Les points
+que la visite entoure (épaule, bras, tronc) ont leurs positions de profil
+(`SIDE_ANCHORS`). Pour les refaire : `render_sprites.py --only side_`.
 
 Pour montrer une zone, l’écran appelle `guide.point_at(centre de la zone, cadre de
 Willy)` à chaque image : le bras du côté de la zone prend l’angle de la direction

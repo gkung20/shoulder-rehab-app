@@ -17,7 +17,9 @@ LINES_PATH = Path(__file__).resolve().parents[1] / "assets" / "willy" / "lines.y
 LANGUAGES = ("en", "fr")
 ANIMATIONS = ("wave", "idle", "point", "demo", "nod", "cheer", "calm", "mirror")
 LANGUAGE_NAMES = {"en": "English", "fr": "Français"}
-VARIANTS = ("both",)  # "both": the wording for exercises with both arms (Phase 10.1)
+# Wordings for other exercises (Phase 10.1): "both" for both arms sideways, "forward" for the arm
+# raised forward with the camera beside the patient.
+VARIANTS = ("both", "forward")
 
 _CHOICE = re.compile(r"\{([^{}]*/[^{}]*)\}")
 _FIELD = re.compile(r"\{(\w+)\}")
@@ -95,7 +97,7 @@ class WillyScript:
                     raise ValueError(f"{line_id}: the {variant} wording needs English and French")
             self.entries[str(line_id)] = entry
         self._turns = {}
-        self.variant = None  # "both" while the exercise uses both arms: those lines speak of both
+        self.variant = None  # the exercise's wording ("both", "forward"), None for one arm sideways
 
     def __contains__(self, line_id):
         return line_id in self.entries

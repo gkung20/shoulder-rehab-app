@@ -36,9 +36,14 @@ class Cue(str, Enum):
     SHOW_SHOULDERS_AND_ELBOW = "show_shoulders_and_elbow"
     LOWER_BEFORE_REP = "lower_before_rep"
     HOLD_DONE_LOWER = "hold_done_lower"
+    # Session processor, camera beside the patient (flexion, Phase 10.1)
+    SIDE_ON = "side_on"                    # facing the camera: turn sideways
+    WRONG_SIDE = "wrong_side"              # the other arm is nearest the camera
+    SHOW_SIDE = "show_side"                # shoulder, elbow and hip of that side not all seen
     # Calibrator
     CAL_REQUIRED = "cal_required"
     CAL_SHOW_SHOULDERS_REST = "cal_show_shoulders_rest"
+    CAL_SHOW_SIDE_REST = "cal_show_side_rest"   # camera beside the patient
     CAL_SHOW_SHOULDERS = "cal_show_shoulders"
     CAL_SHOULDERS_LOW_VISIBILITY = "cal_shoulders_low_visibility"
     CAL_SHOULDERS_APART = "cal_shoulders_apart"
@@ -72,8 +77,12 @@ TEXT = {
     Cue.SHOW_SHOULDERS_AND_ELBOW: "Montrez les deux epaules et le coude du bras actif",
     Cue.LOWER_BEFORE_REP: "Baissez le bras avant de commencer une repetition",
     Cue.HOLD_DONE_LOWER: "Bien ! Redescendez doucement jusqu'au repos",
+    Cue.SIDE_ON: "Mettez-vous de profil devant la camera",
+    Cue.WRONG_SIDE: "Faites demi-tour : le bras travaille cote camera",
+    Cue.SHOW_SIDE: "Montrez l'epaule, le coude et la hanche cote camera",
     Cue.CAL_REQUIRED: "Calibration requise : appuyez sur C",
     Cue.CAL_SHOW_SHOULDERS_REST: "Montrez les deux epaules, gardez le bras au repos",
+    Cue.CAL_SHOW_SIDE_REST: "De profil, gardez le bras au repos",
     Cue.CAL_SHOW_SHOULDERS: "Montrez les deux epaules pour commencer",
     Cue.CAL_SHOULDERS_LOW_VISIBILITY: "Calibration en attente : deux epaules peu visibles",
     Cue.CAL_SHOULDERS_APART: "Montrez les deux epaules bien separees dans l'image",
@@ -116,6 +125,10 @@ LINES = {
     Cue.CAL_HOLD_STILL: "E3.05",
     Cue.CAL_SAMPLES: "E3.05",
     Cue.NO_SKELETON: "E3.07",
+    Cue.SIDE_ON: "E3.11",
+    Cue.WRONG_SIDE: "E3.12",
+    Cue.SHOW_SIDE: "E3.13",
+    Cue.CAL_SHOW_SIDE_REST: "E3.14",
 }
 
 # Screen-only codes, listed so a test can check that every code was considered.
@@ -128,6 +141,7 @@ SETUP = frozenset({
     Cue.CAL_SHOULDERS_LOW_VISIBILITY, Cue.CAL_SHOULDERS_APART, Cue.CAL_LOWER_ARM, Cue.CAL_STRAIGHTEN,
     Cue.CAL_HOLD_STILL, Cue.CAL_SAMPLES, Cue.CAL_DONE, Cue.CAL_DONE_TIGHT, Cue.NO_SKELETON,
     Cue.SHOULDERS_READY_SHOW_ELBOW, Cue.SHOW_SHOULDERS_AND_ELBOW,
+    Cue.CAL_SHOW_SIDE_REST, Cue.SIDE_ON, Cue.WRONG_SIDE, Cue.SHOW_SIDE,
 })
 
 

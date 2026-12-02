@@ -152,7 +152,7 @@ def test_the_physio_picks_the_exercise_and_each_keeps_its_plan():
     assert form.changed
     edited = form.all_plans()
     assert edited["abduction"].target_min_deg == 75 and edited["both_arms"].reps_per_set == 11
-    form.step("exercise", 1)  # back to one arm: its edit is still there
+    form.step("exercise", -1)  # back to one arm: its edit is still there
     assert form.plan.exercise == "abduction" and form.plan.target_min_deg == 75
     image, boxes = render_settings(form, (1280, 840), "fr")
     assert image.shape == (840, 1280, 3) and ("set:+:exercise" in {action for action, _ in boxes})

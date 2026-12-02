@@ -4,9 +4,14 @@ import math
 import time
 from typing import Optional
 
-from src.geometry import (PoseLandmarkIndex as I, are_landmarks_visible,
+from src.geometry import (PoseLandmarkIndex as I, are_landmarks_visible, calculate_abduction_angle,
     calculate_shoulder_reference_angle, calculate_distance_2d, calculate_trunk_lean)
 from src.cues import Cue, text as cue_text
+
+# Side-on (camera beside the patient), the shoulders overlap: the trunk length of the side seen
+# gives the scale instead, times the usual shoulder-width-to-trunk ratio, so the shrug threshold
+# keeps its meaning.
+SIDE_SCALE = .75
 
 
 @dataclass
@@ -14,7 +19,7 @@ class CalibrationData:
     is_calibrated: bool = False
     arm: str = "right"
     baseline_ear_shoulder_dist: Optional[float] = None
-    baseline_shoulder_width: float = 0.0
+    baseline_shoulder_width: float = 0.0  # the scale: shoulder width, or SIDE_SCALE x trunk length side-on
     baseline_rest_angle_deg: Optional[float] = None
     baseline_trunk_lean_deg: Optional[float] = None
     reference_mode: str = "shoulders"
@@ -23,7 +28,8 @@ class CalibrationData:
 
 class CalibrationManager:
     def __init__(self, duration_sec=3.0, max_variance_ratio=0.05,
-                 min_visibility=0.6, rest_threshold_deg=25.0, max_lean_deg=10.0):
+                 min_visibility=0.6, rest_threshold_deg=25.0, max_lean_deg=10.0, view="front"):
+        self.view = view  # "front", or "side": the camera beside the patient (flexion)
         self.duration_sec = duration_sec
         self.max_variance_ratio = max_variance_ratio
         self.min_visibility = min_visibility
@@ -59,7 +65,7 @@ class CalibrationManager:
         self._samples.clear()
         # Previous baselines must never survive a failed recalibration or arm switch.
         self.calibrated_data = CalibrationData(arm=arm)
-        self._set(Cue.CAL_SHOW_SHOULDERS_REST)
+        self._set(Cue.CAL_SHOW_SIDE_REST if self.view == "side" else Cue.CAL_SHOW_SHOULDERS_REST)
 
     def get_progress(self):
         if not self._is_calibrating or self._start_time is None:
@@ -73,6 +79,13 @@ class CalibrationManager:
         self._start_time = self._now
         return False, self._set(code)
 
+    def refuse(self, code, timestamp_sec=None):
+        """A frame the processor could not use, for this reason (side-on: turned, wrong side...)."""
+        if not self._is_calibrating:
+            return False, self.status_message
+        self._now = timestamp_sec if timestamp_sec is not None else time.perf_counter()
+        return self._reject(code)
+
     def update(self, landmarks, arm, timestamp_sec=None):
         if not self._is_calibrating:
             return False, self.status_message
@@ -80,7 +93,9 @@ class CalibrationManager:
         if arm != self._active_arm:
             self.start(arm, timestamp_sec)
         if not landmarks or len(landmarks) < 33:
-            return self._reject(Cue.CAL_SHOW_SHOULDERS)
+            return self._reject(Cue.SHOW_SIDE if self.view == "side" else Cue.CAL_SHOW_SHOULDERS)
+        if self.view == "side":
+            return self._update_side(landmarks, arm)
         sides = [(I.LEFT_SHOULDER, I.LEFT_HIP, I.LEFT_ELBOW, I.LEFT_EAR),
                  (I.RIGHT_SHOULDER, I.RIGHT_HIP, I.RIGHT_ELBOW, I.RIGHT_EAR)]
         if arm != "both":
@@ -116,6 +131,30 @@ class CalibrationManager:
         if lean is not None and lean > self.max_lean_deg:
             return self._reject(Cue.CAL_STRAIGHTEN)
         self._samples.append((ear_dist, width, angle, lean))
+        progress, remaining = self.get_progress()
+        self._set(Cue.CAL_HOLD_STILL, remaining=remaining)
+        if progress >= 1.0:
+            return self._finalize()
+        return False, self.status_message
+
+    def _update_side(self, landmarks, arm):
+        """Side-on: the shoulder, hip, elbow and ear of the side nearest the camera."""
+        sh, hip, el, ear = ((I.LEFT_SHOULDER, I.LEFT_HIP, I.LEFT_ELBOW, I.LEFT_EAR) if arm == "left"
+                            else (I.RIGHT_SHOULDER, I.RIGHT_HIP, I.RIGHT_ELBOW, I.RIGHT_EAR))
+        trunk = calculate_distance_2d(landmarks[sh], landmarks[hip])
+        if not are_landmarks_visible([landmarks[sh], landmarks[hip]], self.min_visibility) or trunk < .1:
+            return self._reject(Cue.SHOW_SIDE)
+        ear_dist = None
+        if are_landmarks_visible([landmarks[ear]], self.min_visibility) and landmarks[sh].y > landmarks[ear].y:
+            ear_dist = landmarks[sh].y - landmarks[ear].y
+        angle = (calculate_abduction_angle(landmarks[sh], landmarks[hip], landmarks[el])
+                 if are_landmarks_visible([landmarks[el]], self.min_visibility) else None)
+        lean = calculate_trunk_lean(landmarks[sh], landmarks[sh], landmarks[hip], landmarks[hip])
+        if angle is not None and angle > self.rest_threshold_deg:
+            return self._reject(Cue.CAL_LOWER_ARM)
+        if lean > self.max_lean_deg:
+            return self._reject(Cue.CAL_STRAIGHTEN)
+        self._samples.append((ear_dist, trunk * SIDE_SCALE, angle, lean))
         progress, remaining = self.get_progress()
         self._set(Cue.CAL_HOLD_STILL, remaining=remaining)
         if progress >= 1.0:

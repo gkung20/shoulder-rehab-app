@@ -74,8 +74,9 @@ Willy s’affiche aussi dans sa **bulle** : l’application reste utilisable son
 - **Séries** : le compteur affiche « SÉRIE 2/3 » et « 6/10 ». À la fin d'une série, un repos avec
   compte à rebours, puis Willy propose de reprendre ; après la dernière série, la séance se termine
   seule et Willy annonce l'objectif atteint.
-- **Exercice** (première ligne des réglages) : « Un bras » (l'abduction d'un bras, comme avant) ou
-  « Deux bras » (les deux bras levés sur les côtés en même temps, `config/exercises/both_arms.yaml`).
+- **Exercice** (première ligne des réglages) : « Un bras » (l'abduction d'un bras, comme avant),
+  « Deux bras » (les deux bras levés sur les côtés en même temps, `config/exercises/both_arms.yaml`)
+  ou « Bras devant » (un bras levé devant soi, caméra à côté du patient, `config/exercises/flexion.yaml`).
   Chaque exercice garde **son propre plan** ; les résultats, l'historique et l'export ne montrent que
   les séances de l'exercice choisi.
 
@@ -117,6 +118,31 @@ question du bras. Willy suit les deux bras du patient, montre l'exercice avec se
 répliques parlent « des bras » (variantes `both:` dans `assets/willy/lines.yaml`). La silhouette lève
 les deux bras ; sur une caméra 4:3 elle est un peu plus petite, pour que les deux mains tiennent dans
 l'image (reculez d'environ 15 %).
+
+### Bras devant (flexion), caméra à côté
+
+**Installation** : posez la caméra **à côté du patient**, à hauteur d'épaule, à 2 mètres environ ; le
+patient se met **de profil**, le bras travaillé du côté de la caméra (le bras choisi dans le plan ou par
+le patient). L'épaule, le coude et la hanche de ce côté doivent être visibles.
+
+- **Mesure** : dans l'image de profil, l'angle entre le tronc (épaule–hanche) et le bras (épaule–coude)
+  du côté de la caméra, c'est-à-dire dans le plan du mouvement. Un bras qui part en arrière du corps
+  (extension) vaut 0 : il ne compte pas. Les seuils (repos, zone cible 80–100°, maintien) sont ceux du
+  plan, comme pour l'abduction.
+- **Placement** : de face, Willy dit « Tournez-vous de côté » ; l'autre bras vers la caméra, « Faites
+  demi-tour » ; l'épaule, le coude ou la hanche hors de l'image, « Montrez l'épaule, le coude et la
+  hanche du côté de la caméra ». Le côté vu est reconnu par la profondeur estimée, sinon par la
+  visibilité (le bras du fond est caché par le corps).
+- **Compensations** : le tronc qui se penche en arrière ou en avant (« Gardez le tronc droit »), l'épaule
+  qui monte vers l'oreille (l'échelle est les trois quarts de la longueur du tronc vu de profil) et le
+  coude plié sont suivis comme de face. La dérive hors du plan n'est pas visible de profil : elle n'est
+  ni mesurée ni comptée comme une mesure manquante (vide dans l'export).
+- **Calibration** : de profil, bras détendu le long du corps (« De profil, gardez le bras au repos »).
+- **À l'écran** : pas de silhouette (elle est dessinée de face) ; Willy se met de profil pour suivre
+  le bras du patient et pour montrer l'exercice ; le coach 3D et la figure du patient se tournent de
+  profil et lèvent le bras devant eux (la figure montre l'angle mesuré). La visite règle la caméra
+  avec la réplique S4.12 au lieu de la silhouette, et les répliques parlent du bras « devant vous »
+  (variantes `forward:` dans `assets/willy/lines.yaml`).
 
 ## Résultats, historique et export pour le kiné
 
@@ -481,7 +507,7 @@ déjà séparé du rendu pour permettre cette évolution.
 
 ## 🎯 1. Périmètre & Objectifs du Projet
 
-L'application a pour objectif d'assister un patient réalisant à domicile un exercice de kinésithérapie ciblé : **l'abduction active de l'épaule dans le plan frontal** (élévation latérale du bras), un bras à la fois (sélectionnable gauche ou droite).
+L'application a pour objectif d'assister un patient réalisant à domicile un exercice de kinésithérapie ciblé : **l'abduction active de l'épaule dans le plan frontal** (élévation latérale du bras), un bras à la fois (sélectionnable gauche ou droite). Depuis la phase 10.1, le kiné peut aussi choisir les deux bras sur les côtés, ou la flexion (un bras levé devant soi, caméra à côté).
 
 À l'aide d'une simple webcam standard, le système :
 1. Détecte la posture squelettique en temps réel sans capteur intrusif (via **MediaPipe Tasks PoseLandmarker**).
@@ -549,7 +575,7 @@ shoulder-rehab-app/
 │
 ├── config/
 │   ├── exercise_config.yaml    # Seuils biomécaniques par défaut
-│   └── exercises/              # Un fichier par exercice (abduction…) ; peut ajuster les seuils
+│   └── exercises/              # Un fichier par exercice (un bras, deux bras, bras devant) ; peut ajuster les seuils
 │
 ├── models/
 │   ├── download_models.py      # Téléchargement local : modèles MediaPipe (.task) et voix de Willy
@@ -567,7 +593,7 @@ shoulder-rehab-app/
 │   ├── state_machine.py        # Machine à états finis (REST/RISING/HOLD/LOWERING) & télémétrie de fluidité
 │   ├── rules_engine.py         # Moteur de règles cliniques et retours en français
 │   ├── cues.py                 # Un code par message en direct (Willy et la voix suivent le code)
-│   ├── exercises.py            # Exercices définis en YAML (config/exercises/ : un bras, deux bras)
+│   ├── exercises.py            # Exercices définis en YAML (config/exercises/ : un bras, deux bras, bras devant)
 │   ├── layout.py               # Tous les rectangles des écrans (boutons, panneaux, zones de la visite)
 │   ├── desktop_app.py          # L'application de bureau : boucle, écrans, fenêtre (App)
 │   ├── synthetic_pose.py       # Corps synthétiques pour les tests et les outils (jamais en direct)

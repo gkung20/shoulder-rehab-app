@@ -43,7 +43,7 @@ from src import history_export, session_store
 from src.user_profile import data_dir
 from src.safety import SafetyMonitor
 from src.session_plan import SetTracker
-from src.session_processor import FrameAnalysis, SessionProcessor
+from src.session_processor import side_placement, FrameAnalysis, SessionProcessor
 from src import silhouette
 from src.silhouette import patient_alignment
 from src.willy import exercise_screen_side, shared_guide
@@ -166,7 +166,7 @@ class ExerciseScreen(Screen):
                                 app.audio.enabled, app.audio.status_message, mode=c.mode, details=c.details,
                                 help_visible=c.help_visible, output_size=output_size,
                                 avatar_stage=app.avatar_stage, avatars=c.avatars, avatar_gender=c.avatar_gender,
-                                speaking=app.audio.mouth(), silhouette=c.silhouette, willy=app.guide,
+                                speaking=app.audio.mouth(), silhouette=app.silhouette_state(), willy=app.guide,
                                 lang=app.director.language, overlay=app.director.overlay,
                                 sets=app.sets, now=time.monotonic(), results=app.last_record is not None,
                                 guidance=app.pain_rest_guidance())
@@ -175,7 +175,7 @@ class ExerciseScreen(Screen):
         c = app.controls
         return dashboard_action_at(*point, mode=c.mode, arm=app.processor.arm, audio_enabled=app.audio.enabled,
                                    details=c.details, help_visible=c.help_visible, avatars=c.avatars,
-                                   avatar_gender=c.avatar_gender, silhouette=c.silhouette,
+                                   avatar_gender=c.avatar_gender, silhouette=app.silhouette_state(),
                                    language=app.director.language, results=app.last_record is not None)
 
     def on_action(self, app, action):
@@ -438,7 +438,7 @@ class App:
         self.window = window or Window()
         accessibility.set_current(profile.accessibility())  # large text, contrast (Phase 10.2)
         self.exercise = get_exercise(profile.exercise)  # the physio's choice (Phase 10.1)
-        shared_script().variant = "both" if self.exercise.both_arms else None
+        shared_script().variant = self.exercise.variant  # Willy's wording: both arms, arm forward
         self.plan = profile.current_plan(self.exercise.apply(config), self.exercise.id)
         self.processor = SessionProcessor(config, self.plan.arm or profile.arm or "right",
                                           exercise=self.exercise, plan=self.plan)
@@ -519,6 +519,10 @@ class App:
         if callable(setter):
             setter(self.profile.slow_speech)
 
+    def silhouette_state(self):
+        """The silhouette toggle's state; None side-on (arm forward), where there is no silhouette."""
+        return None if self.processor.side_view else self.controls.silhouette
+
     def apply_silhouette_body(self):
         """Body of the guide silhouette chosen in the physio settings (Phase 11)."""
         self.profile.silhouette_body = silhouette.use_body(self.profile.silhouette_body)
@@ -598,9 +602,9 @@ class App:
             self.close_modal()
 
     def set_exercise(self, exercise_id):
-        """The exercise and its plan; Willy's lines speak of one arm or of both."""
+        """The exercise and its plan; Willy's lines speak of one arm, of both, or of the arm forward."""
         self.exercise = get_exercise(exercise_id)
-        shared_script().variant = "both" if self.exercise.both_arms else None
+        shared_script().variant = self.exercise.variant
         self.plan = self.profile.current_plan(self.exercise.apply(self.config), self.exercise.id)
         if self.director is not None:
             self.director.weekly_goal = self.plan.sessions_per_week
@@ -920,8 +924,12 @@ class App:
         elif director.wants_tracking:
             # Camera setup of the tour: find the shoulders to check the placement, count nothing.
             analysis = FrameAnalysis(self.now_sec, landmarks=landmarks or [], metrics={}, status=controls.mode.upper())
-            alignment = patient_alignment(analysis.landmarks, width, height, self.mirror,
-                                          side=exercise_screen_side(self.processor.arm, self.mirror))
+            if self.processor.side_view:  # camera beside the patient: the side seen, no silhouette
+                alignment = side_placement(analysis.landmarks, result.world if result.detected else None, width,
+                                           height, self.processor.arm, self.config.filtering.min_landmark_visibility)
+            else:
+                alignment = patient_alignment(analysis.landmarks, width, height, self.mirror,
+                                              side=exercise_screen_side(self.processor.arm, self.mirror))
         else:
             analysis = FrameAnalysis(self.now_sec, metrics={}, status=controls.mode.upper())
         if controls.mode != "paused":

@@ -26,7 +26,8 @@ def fresh_screen_cache():
 
 @pytest.fixture(autouse=True)
 def one_arm_wording():
-    """Willy's shared script speaks of one arm unless a test chose a both-arm exercise (Phase 10.1)."""
+    """Willy's shared script speaks of one arm sideways unless a test chose another exercise's wording
+    (both arms, or the arm forward: Phase 10.1)."""
     from src.willy_lines import shared_script
     shared_script().variant = None
     yield

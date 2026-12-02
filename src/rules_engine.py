@@ -213,7 +213,7 @@ class RulesEngine:
             ))
 
         # 5. Out-of-Plane Forward Drift Compensation
-        if rep.max_drift_deg > self.config.compensation.max_anterior_drift_deg:
+        if rep.max_drift_deg is not None and rep.max_drift_deg > self.config.compensation.max_anterior_drift_deg:
             errors.append(ClinicalError(
                 category=ERR_ANTERIOR_DRIFT,
                 detail=f"Bras projete vers l'avant ({rep.max_drift_deg:.1f} deg > {self.config.compensation.max_anterior_drift_deg:.0f} deg)",

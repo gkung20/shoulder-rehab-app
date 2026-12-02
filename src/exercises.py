@@ -57,6 +57,16 @@ class Exercise:
     def both_arms(self):
         return self.arms == "both"
 
+    @property
+    def side_view(self):
+        """The camera stands beside the patient (flexion, Phase 10.1)."""
+        return self.camera_view == "side"
+
+    @property
+    def variant(self):
+        """The wording Willy's lines take for this exercise (`both:` or `forward:` in lines.yaml)."""
+        return "both" if self.both_arms else "forward" if self.side_view else None
+
     def apply(self, config):
         """The configuration with this exercise's thresholds (validated by ExerciseConfig)."""
         changes = {group: replace(getattr(config, group), **{k: float(v) for k, v in values.items()})

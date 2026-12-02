@@ -1,11 +1,11 @@
 # Pronunciation pass
 
-Every line Willy can say, read by its voice's phonemizer (Piper, espeak-ng), on 28 Nov 2026. Made by `python tools/pronunciation_check.py --report docs/pronunciation.md`; its first lines explain the flags. Respellings live in `assets/willy/pronounce.yaml` (spoken text only: the screen keeps the line as written). Listen to any line with `python tools/render_voices.py --only <ID>`.
+Every line Willy can say, read by its voice's phonemizer (Piper, espeak-ng), on 02 Dec 2026. Made by `python tools/pronunciation_check.py --report docs/pronunciation.md`; its first lines explain the flags. Respellings live in `assets/willy/pronounce.yaml` (spoken text only: the screen keeps the line as written). Listen to any line with `python tools/render_voices.py --only <ID>`.
 
 | Language | Voice | Texts read | Problems | Respelled | Numbers to listen to |
 | --- | --- | ---: | ---: | ---: | ---: |
-| en | en_US-ryan-medium | 227 | 0 | 0 | 21 |
-| fr | fr_FR-tom-medium | 231 | 0 | 6 | 21 |
+| en | en_US-ryan-medium | 247 | 0 | 0 | 23 |
+| fr | fr_FR-tom-medium | 251 | 0 | 6 | 23 |
 
 ## Problems
 
@@ -28,6 +28,8 @@ None.
 | --- | --- | --- |
 | S1.06 en | The full tour takes about 7 minutes. You can watch it later from Help. | ðə fˈʊl tˈʊɹ tˈeɪks ɐbˌaʊt sˈɛvən mˈɪnɪts. \| juː kæn wˈɑːtʃ ɪt lˈeɪɾɚ fɹʌm hˈɛlp. |
 | S1.06 fr | La visite complète prend environ 7 minutes. Vous pourrez la revoir depuis Aide. | la- vizˈit kɔ̃plˈɛt pʁˈɑ̃t ɑ̃viʁˈɔ̃ sˈɛt minˈyt. \| vu puʁˈe la- ʁəvwˈaʁ dəpyˌiz ˈɛd. |
+| S4.02 en (forward) | Stand side-on, about 2 metres away, with your whole arm and hip on screen. | stˈænd sˈaɪdˈɔn, ɐbˌaʊt tˈuː mˈiːɾɚz ɐwˈeɪ, wɪð jʊɹ hˈoʊl ˈɑːɹm ænd hˈɪp ˌɔn skɹˈiːn. |
+| S4.02 fr (forward) | Placez-vous de profil, à 2 mètres environ, le bras et la hanche bien visibles. | plasˈevu də- pʁofˈil, a dˈø mˈɛtʁz ɑ̃viʁˈɔ̃, lə- bʁˈaz e la- ˈɑ̃ʃ bjˈɛ̃ vizˈibl. |
 | S8.06 en | You did 3 movements today. | juː dˈɪd θɹˈiː mˈuːvmənts tədˈeɪ. |
 | S8.06 en (one) | You did 1 movement today. | juː dˈɪd wˈʌn mˈuːvmənt tədˈeɪ. |
 | S8.06 fr | Vous avez fait 3 mouvements aujourd'hui. | vuz avˈe fˈɛ tʁwˈa muvmˈɑ̃z oʒuʁdyˈi. |
@@ -67,4 +69,6 @@ None.
 | E9.05 en | And now, your shoulder pain from 0 to 10? | ænd nˈaʊ, jʊɹ ʃˈoʊldɚ pˈeɪn fɹʌm zˈiəɹoʊ tə tˈɛn? |
 | E9.05 fr | Et maintenant, votre douleur à l'épaule de 0 à 10 ? | e mɛ̃tnˈɑ̃, votʁ dulˈœʁ a lepˈol də- zeʁˈo a dˈis? |
 | E9.12 en | Sit facing the camera, placed at chest height, 1.5 to 2 metres away. | sˈɪt fˈeɪsɪŋ ðə kˈæmɹə, plˈeɪst æt tʃˈɛst hˈaɪt, wˈʌn pɔɪnt fˈaɪv tə tˈuː mˈiːɾɚz ɐwˈeɪ. |
+| E9.12 en (forward) | Sit side-on to the camera, placed at chest height, 1.5 to 2 metres away. | sˈɪt sˈaɪdˌɔn tə ðə kˈæmɹə, plˈeɪst æt tʃˈɛst hˈaɪt, wˈʌn pɔɪnt fˈaɪv tə tˈuː mˈiːɾɚz ɐwˈeɪ. |
 | E9.12 fr | Asseyez-vous face à la caméra, posée à hauteur de poitrine, à 1,5 à 2 mètres. | asɛjˈevu fˈas a la- kameʁˈa, pozˈe a otˈœʁ də- pwatʁˈin, a œ̃ viʁɡyl sˈɛ̃k a dˈø mˈɛtʁ. |
+| E9.12 fr (forward) | Asseyez-vous de profil, la caméra à hauteur de poitrine, à 1,5 à 2 mètres. | asɛjˈevu də- pʁofˈil, la- kameʁˈa a otˈœʁ də- pwatʁˈin, a œ̃ viʁɡyl sˈɛ̃k a dˈø mˈɛtʁ. |

@@ -28,6 +28,10 @@ CALM_STATUSES = ("CALIBRATION", "SUIVI PERDU", "POSITION A AJUSTER", "EPAULES PR
 # Points of Willy's body in sprite-canvas pixels, for highlights and the bubble's tail.
 ANCHORS = {"head": (282., 150.), "mouth": (282., 230.), "shoulder_L": (172., 352.), "shoulder_R": (388., 352.),
            "trunk": (280., 440.), "arm_L": (100., 357.), "arm_R": (460., 357.)}
+# Side-on (arm forward, Phase 10.1), facing the screen's left: one shoulder and one arm are seen,
+# whichever side is named, and the face is at the front of the head (measured on the side layers).
+SIDE_ANCHORS = {**ANCHORS, "mouth": (170., 232.), "shoulder_L": (280., 372.), "shoulder_R": (280., 372.),
+                "trunk": (280., 450.), "arm_L": (208., 368.), "arm_R": (208., 368.)}
 ACTS = ("wave", "idle", "point", "demo", "nod", "cheer", "calm", "mirror")
 # Pointing at a zone of the screen (Phase 9.2): the arm on its side rises to its height.
 POINT_MIN = 30.            # even toward something below him, the arm comes away from the body
@@ -53,6 +57,7 @@ class WillyPose:
     bob: float = 0.           # vertical offset, sprite pixels (negative = up)
     tilt: float = 0.          # head tilt, degrees
     look: str | None = None   # head turned toward a screen side: "L", "R" or None (facing)
+    side: bool = False        # side-on, facing screen left (arm forward, Phase 10.1): arm_r is the near arm
 
 
 def exercise_screen_side(arm, mirror=True):
@@ -117,7 +122,7 @@ class WillyGuide:
 
     def anchor(self, name, width, height):
         """Where a body point lands when Willy is rendered into width x height (bob ignored)."""
-        x, y = ANCHORS[name]
+        x, y = (SIDE_ANCHORS if self.pose.side else ANCHORS)[name]
         left, top, right, bottom = self.crop
         cw, ch = right - left, bottom - top
         scale = min(width / cw, height / ch)
@@ -171,6 +176,8 @@ class WillyGuide:
         since = now - self._mode_since
         target = {"L": 0., "R": 0.}
         pose = WillyPose()
+        # Arm raised forward (camera beside the patient): Willy shows and mirrors it side-on.
+        side_view = bool(getattr(processor, "side_view", False))
         happy = False
         wave = False
         status = getattr(analysis, "status", "")
@@ -193,8 +200,11 @@ class WillyGuide:
             arm = getattr(processor, "arm", "right")
             metrics = getattr(analysis, "metrics", None) or {}
             # Both arms: each of Willy's arms follows the patient's arm on its side of the screen.
+            # Side-on, his near arm (R once turned) follows the patient's arm.
             measured = ({exercise_screen_side(a, mirror): metrics.get(f"abduction_{a}") for a in ("left", "right")}
-                        if arm == "both" else {exercise_screen_side(arm, mirror): metrics.get("abduction")})
+                        if arm == "both" else {"R": metrics.get("abduction")} if side_view
+                        else {exercise_screen_side(arm, mirror): metrics.get("abduction")})
+            pose.side = side_view
             for side, angle in measured.items():
                 if angle is not None and math.isfinite(angle):
                     target[side] = float(np.clip(angle, 0, ARM_MAX))
@@ -207,7 +217,7 @@ class WillyGuide:
 
         celebrating = now < self._celebrate_until
         if self._act is not None and mode != "running":
-            target, pose, happy, wave, celebrating = self._acted(now, target, pose, speaking)
+            target, pose, happy, wave, celebrating = self._acted(now, target, pose, speaking, side_view)
         if self._aim is not None and not celebrating:
             pose.look = self._aim[2]  # he looks at what he talks about
         busy = (bool(speaking) or celebrating or wave or mode == "running" or self._aim is not None
@@ -237,6 +247,8 @@ class WillyGuide:
         for side in ("L", "R"):
             self._arm[side] += (target[side] - self._arm[side]) * k
         pose.arm_l, pose.arm_r = self._arm["L"], self._arm["R"]
+        if pose.side and (wave or celebrating or idle is not None):
+            pose.side = False  # waves, cheers and idle moves face the patient
         if wave and not celebrating:
             pose.wave_side = "R"
             pose.wave_elbow = math.sin(now * 8.) * 40.
@@ -251,8 +263,10 @@ class WillyGuide:
         self.pose = pose
         return pose
 
-    def _acted(self, now, target, pose, speaking=False):
-        """Pose for the current act: (arm targets, pose, happy eyes, waving, celebrating)."""
+    def _acted(self, now, target, pose, speaking=False, side_view=False):
+        """Pose for the current act: (arm targets, pose, happy eyes, waving, celebrating).
+
+        `side_view`: the demo shows the arm raised forward, Willy side-on."""
         act, age = self._act, now - self._act_since
         target, pose = {"L": 0., "R": 0.}, WillyPose()
         happy = wave = celebrating = False
@@ -271,8 +285,10 @@ class WillyGuide:
         elif act == "nod" and age < 1.4:
             pose.tilt = math.sin(age * 10.) * 6.
         elif act == "demo":
-            for side in (("L", "R") if self.demo_side == "both" else (self.demo_side,)):
+            sides = ("R",) if side_view else ("L", "R") if self.demo_side == "both" else (self.demo_side,)
+            for side in sides:
                 target[side] = float(np.clip(self.demo_angle, 0, ARM_MAX))
+            pose.side = side_view
             happy = 80. <= self.demo_angle <= 100.
         return target, pose, happy, wave, celebrating
 
@@ -329,6 +345,8 @@ class WillyGuide:
 
     # ------------------------------------------------------------------ drawing
     def _head_layer(self, pose):
+        if pose.side:
+            return f"side_head_{pose.eyes}_{pose.mouth}"
         name = f"head_{pose.eyes}_{pose.mouth}"
         turned = f"{name}_look{pose.look}"
         return turned if pose.look and turned in self.layers else name
@@ -339,6 +357,8 @@ class WillyGuide:
             return f"arm{side}_wave_{elbow:+03d}"
         angle = pose.arm_l if side == "L" else pose.arm_r
         step = int(round(np.clip(angle, 0, ARM_MAX) / ARM_STEP) * ARM_STEP)
+        if pose.side:  # side-on: the near arm raised forward; the far one is part of side_body
+            return f"side_armR_{step:03d}" if side == "R" else None
         return f"arm{side}_{step:03d}"
 
     def _reach_box(self):
@@ -380,10 +400,12 @@ class WillyGuide:
         pose = pose or self.pose
         canvas = np.zeros((self.canvas_h, self.canvas_w, 4), np.float32)
         self._shadow(canvas, pose.bob)
-        self._paste(canvas, "body", pose.bob)
+        self._paste(canvas, "side_body" if pose.side else "body", pose.bob)
         self._paste_head(canvas, self._head_layer(pose), pose.bob, pose.tilt)
-        self._paste(canvas, self._arm_layer("L", pose), pose.bob)
-        self._paste(canvas, self._arm_layer("R", pose), pose.bob)
+        for side in ("L", "R"):
+            layer = self._arm_layer(side, pose)
+            if layer is not None:
+                self._paste(canvas, layer, pose.bob)
         left, top, right, bottom = self.crop
         return canvas[top:bottom, left:right]
 
@@ -403,8 +425,8 @@ class WillyGuide:
         """Willy fitted into width x height: straight-alpha RGBA uint8, transparent margins."""
         width, height = max(1, int(width)), max(1, int(height))
         pose = self.pose
-        key = (width, height, self._arm_layer("L", pose), self._arm_layer("R", pose), self._head_layer(pose),
-               round(pose.bob), round(pose.tilt, 1))
+        key = (width, height, pose.side, self._arm_layer("L", pose), self._arm_layer("R", pose),
+               self._head_layer(pose), round(pose.bob), round(pose.tilt, 1))
         cached = self._renders.get(key)
         if cached is not None:  # blinks, talking and bobbing come back to the same few poses
             self._renders.move_to_end(key)

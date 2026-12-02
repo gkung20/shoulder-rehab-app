@@ -34,7 +34,7 @@ class RepetitionMetrics:
     max_trunk_lean_deg: float
     max_shrug_ratio: float
     min_elbow_angle_deg: float
-    max_drift_deg: float = 0.0
+    max_drift_deg: Optional[float] = 0.0  # None when the view cannot see drift (side-on)
     fluidity_score_pct: Optional[float] = None
     missing_metrics: Tuple[str, ...] = ()
     session_id: str = ""
@@ -61,6 +61,8 @@ class RepetitionStateMachine:
         self.target_max_deg = target_max_deg
         self.min_hold_time_sec = min_hold_time_sec
         self.arm = arm
+        # Measures the camera view cannot see at all (side-on: "derive 3D"): never counted missing.
+        self.unmeasured = frozenset()
         self.completed_reps = []
         self._rep_counter = 0
         self.reset_current_rep()
@@ -142,7 +144,7 @@ class RepetitionStateMachine:
         self._missing.update(missing_metrics)
         for value, label in ((current_lean, "tronc"), (current_shrug, "epaule"),
                              (current_elbow, "coude"), (current_drift, "derive 3D")):
-            if value is None or not math.isfinite(value):
+            if (value is None or not math.isfinite(value)) and label not in self.unmeasured:
                 self._missing.add(label)
         if current_lean is not None:
             self._max_lean = max(self._max_lean, current_lean)
@@ -179,7 +181,8 @@ class RepetitionStateMachine:
             eccentric_duration_sec=self._durations[ExercisePhase.LOWERING],
             total_duration_sec=sum(self._durations.values()),
             max_trunk_lean_deg=self._max_lean, max_shrug_ratio=self._max_shrug,
-            min_elbow_angle_deg=self._min_elbow, max_drift_deg=self._max_drift,
+            min_elbow_angle_deg=self._min_elbow,
+            max_drift_deg=None if "derive 3D" in self.unmeasured else self._max_drift,
             fluidity_score_pct=fluidity, missing_metrics=tuple(sorted(self._missing)),
         )
         self.completed_reps.append(record)

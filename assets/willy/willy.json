@@ -291,6 +291,114 @@
   "armR_wave_+40": [
    362,
    215
+  ],
+  "side_body": [
+   173,
+   280
+  ],
+  "side_head_open_smile": [
+   156,
+   25
+  ],
+  "side_head_open_talk1": [
+   156,
+   25
+  ],
+  "side_head_open_talk2": [
+   156,
+   25
+  ],
+  "side_head_blink_smile": [
+   157,
+   25
+  ],
+  "side_head_blink_talk1": [
+   157,
+   25
+  ],
+  "side_head_blink_talk2": [
+   157,
+   25
+  ],
+  "side_head_happy_smile": [
+   157,
+   25
+  ],
+  "side_head_happy_talk1": [
+   157,
+   25
+  ],
+  "side_head_happy_talk2": [
+   157,
+   25
+  ],
+  "side_armR_000": [
+   243,
+   340
+  ],
+  "side_armR_010": [
+   225,
+   341
+  ],
+  "side_armR_020": [
+   204,
+   341
+  ],
+  "side_armR_030": [
+   182,
+   341
+  ],
+  "side_armR_040": [
+   162,
+   341
+  ],
+  "side_armR_050": [
+   146,
+   342
+  ],
+  "side_armR_060": [
+   134,
+   342
+  ],
+  "side_armR_070": [
+   127,
+   342
+  ],
+  "side_armR_080": [
+   124,
+   342
+  ],
+  "side_armR_090": [
+   123,
+   340
+  ],
+  "side_armR_100": [
+   126,
+   322
+  ],
+  "side_armR_110": [
+   134,
+   302
+  ],
+  "side_armR_120": [
+   146,
+   280
+  ],
+  "side_armR_130": [
+   162,
+   261
+  ],
+  "side_armR_140": [
+   181,
+   245
+  ],
+  "side_armR_150": [
+   203,
+   233
+  ],
+  "side_armR_160": [
+   220,
+   226
   ]
  },
  "neck": [

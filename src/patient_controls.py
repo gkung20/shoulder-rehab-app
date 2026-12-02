@@ -48,8 +48,8 @@ def patient_buttons(mode="running", arm="right", audio_enabled=True, details=Fal
     ]
     if help_visible:
         buttons.append(PatientButton("replay_tour", "Revoir la visite", L.REPLAY_TOUR_BUTTON))
-    if not avatars and not help_visible:
-        # Small toggle in the camera view's top-right corner.
+    if silhouette is not None and not avatars and not help_visible:
+        # Small toggle in the camera view's top-right corner (None: no silhouette, side-on).
         buttons.append(PatientButton("silhouette", "Masquer la silhouette" if silhouette else "Silhouette",
                                      L.SILHOUETTE_ON_BUTTON if silhouette else L.SILHOUETTE_OFF_BUTTON, selected=silhouette))
     return buttons

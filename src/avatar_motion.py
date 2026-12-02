@@ -5,9 +5,9 @@ from src.state_machine import ExercisePhase
 from src.avatar_filter import SafeAvatarArms,mirrored_pose,LimitedAngle,arm_angles,RestingAvatarPose
 
 
-def demonstration(elapsed, arm="right", target=90., hold=1.):
+def demonstration(elapsed, arm="right", target=90., hold=1., plane="frontal"):
     """A slow rest / raise / hold / lower cycle, as an arm pose."""
-    return arm_pose(demonstration_angle(elapsed,target,hold),arm)
+    return arm_pose(demonstration_angle(elapsed,target,hold),arm,plane)
 
 
 def demonstration_angle(elapsed, target=90., hold=1.):
@@ -25,16 +25,29 @@ def demonstration_angle(elapsed, target=90., hold=1.):
     return angle
 
 
-def arm_pose(angle,arm):
-    """Both arms raise together when `arm` is "both" (Phase 10.1)."""
+def arm_pose(angle,arm,plane="frontal"):
+    """Both arms raise together when `arm` is "both" (Phase 10.1). In the "sagittal" plane the arm
+    rises forward (flexion; Panda's negative Y is in front of the figure), else out to the side."""
     result={}
     for side,sign in (("right",-1),("left",1)):
         a=math.radians(angle if arm in (side,"both") else 0.)
         shoulder=np.array([sign*.36,0.,1.48])
-        direction=np.array([sign*math.sin(a),0.,-math.cos(a)])
+        direction=(np.array([0.,-math.sin(a),-math.cos(a)]) if plane == "sagittal"
+                   else np.array([sign*math.sin(a),0.,-math.cos(a)]))
         elbow=shoulder+.45*direction
         result[side]=(shoulder,elbow,elbow+.40*direction)
     return result
+
+
+def plane_angle(points,side,plane="frontal"):
+    """The shoulder angle of an arm pose in its plane of movement, or None when unknown."""
+    if plane != "sagittal":
+        return arm_angles(points,side)[0]
+    shoulder,elbow,_=points
+    if shoulder is None or elbow is None:
+        return None
+    upper=np.asarray(elbow)-shoulder
+    return math.degrees(math.atan2(-upper[1],-upper[2]))
 
 
 def observed_arms(landmarks, width, height, visibility=.6,world_landmarks=None):
@@ -92,13 +105,16 @@ class AvatarMotion:
         self.last_coach=None
         self.arm_filter=SafeAvatarArms()
         self.coach_filter=LimitedAngle(0,155,120)
+        self.user_filter=LimitedAngle(0,155,150)   # side-on: the patient's measured angle, displayed
         self.rest_pose=RestingAvatarPose()
         self.display_pose={}
         self.resting_sides=set()
         self.hand_observations={}
         self.frame_dt=0.
 
-    def update(self, analysis, mode, width, height, arm, target, hold, visibility):
+    def update(self, analysis, mode, width, height, arm, target, hold, visibility, plane="frontal"):
+        """(coach pose, observed patient pose). `plane` "sagittal": the arm raised forward, camera
+        beside the patient (Phase 10.1)."""
         now=analysis.timestamp_sec
         dt=0. if self.previous_time is None else max(0.,now-self.previous_time)
         self.frame_dt=min(dt,.1)
@@ -109,7 +125,7 @@ class AvatarMotion:
         old_mode=self.previous_mode
         self.previous_time=now
         self.previous_mode=mode
-        coach=demonstration(self.elapsed,arm,target,hold)
+        coach=demonstration(self.elapsed,arm,target,hold,plane)
         if mode == "running" and analysis.status not in (
                 "CALIBRATION","SUIVI PERDU","POSITION A AJUSTER","EPAULES PRETES","REPOS REQUIS"):
             if analysis.phase in (ExercisePhase.RISING,ExercisePhase.HOLD,ExercisePhase.LOWERING):
@@ -125,11 +141,11 @@ class AvatarMotion:
                     self.coach_angle=float(np.clip(observed_angle,0,target))
                 else:
                     self.coach_angle+=float(np.clip(destination-self.coach_angle,-step,step))
-                coach=arm_pose(self.coach_angle,arm)
+                coach=arm_pose(self.coach_angle,arm,plane)
             else:
                 self.coach_angle=0.
         elif mode == "running":
-            coach=arm_pose(0.,arm)
+            coach=arm_pose(0.,arm,plane)
             self.coach_angle=0.
         if mode in ("paused","finished") and self.last_coach is not None:
             coach=self.last_coach
@@ -138,11 +154,21 @@ class AvatarMotion:
             self.arm_filter.reset()
         if mode not in ('paused','finished'):
             lead="right" if arm == "both" else arm
-            desired,_=arm_angles(coach[lead],lead)
-            coach=arm_pose(self.coach_filter.apply(desired if desired is not None else 0,min(dt,.1)),arm)
+            desired=plane_angle(coach[lead],lead,plane)
+            coach=arm_pose(self.coach_filter.apply(desired if desired is not None else 0,min(dt,.1)),arm,plane)
         self.last_coach=coach
-        render_landmarks=list(analysis.landmarks)
         self.hand_observations={}
+        if plane == "sagittal":
+            # Side-on the two shoulders overlap in the image, so the joints cannot be retargeted:
+            # the patient's figure shows the measured angle (display only), and rests without it.
+            angle=(analysis.metrics or {}).get("abduction") if mode == "running" else None
+            seen=angle is not None and math.isfinite(angle)
+            shown=self.user_filter.apply(float(angle) if seen else 0.,min(dt,.1))
+            self.smoothed=mirrored_pose({arm:arm_pose(shown,arm,plane)[arm]}) if seen else {}
+            self.display_pose=mirrored_pose(arm_pose(shown,arm,plane))
+            self.resting_sides={"left","right"}-set(self.smoothed)
+            return mirrored_pose(coach),self.smoothed
+        render_landmarks=list(analysis.landmarks)
         if mode=='running' and len(render_landmarks)>=17:
             for side,observation in analysis.hands.items():
                 if observation.confidence>=.6:

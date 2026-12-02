@@ -8,7 +8,7 @@ layers with OpenCV, so Willy stays on screen even with --no-avatars.
 
 Options: --three-dir DIR uses a local three@0.147.0 package instead of jsDelivr;
 --browser PATH uses an installed Chrome; --only NAME... renders only the layers whose
-name starts with one of these (head_open, armL_0...) and merges them into the existing
+name starts with one of these (head_open, armL_0, side_...) and merges them into the existing
 willy.json, so the other layers stay as they are; --out DIR writes somewhere else.
 """
 import argparse
@@ -25,6 +25,9 @@ ARM_ANGLES = list(range(0, 170, 10))
 WAVE_ELBOWS = (-40, -20, 0, 20, 40)
 # Heads turned toward a side of the screen (Phase 9.2): Willy looks at what he points at.
 LOOKS = {"L": -20, "R": 20}       # degrees about the vertical axis; negative faces screen left
+# Willy side-on, facing screen left, for the arm raised forward (flexion, Phase 10.1): his body
+# with the far arm down, his head, and the near arm (R once turned) raised forward.
+SIDE_ANGLES = ARM_ANGLES
 
 SETUP = """
 window.setupWilly = (W, H) => {
@@ -46,9 +49,12 @@ window.setupWilly = (W, H) => {
   w.willy.traverse(o => { if (o.isMesh) o.layers.set(ids[o.userData.layer]); });
   window.renderLayer = (cfg) => {
     w.setArm('L', cfg.armL ?? 0, cfg.elbowL ?? 0); w.setArm('R', cfg.armR ?? 0, cfg.elbowR ?? 0);
+    w.willy.rotation.y = cfg.side ? -Math.PI / 2 : 0;   // side-on: facing screen left, R nearest
+    if (cfg.side) { w.setForward('L', 0); w.setForward('R', cfg.forward ?? 0); }
     w.setFace(cfg.eyes ?? 'open', cfg.mouth ?? 'smile');
     w.head.rotation.y = (cfg.look ?? 0) * Math.PI / 180;
     cam.layers.set(ids[cfg.layer]);
+    if (cfg.also) cam.layers.enable(ids[cfg.also]);
     r.render(scene, cam);
     return canvas.toDataURL('image/png');
   };
@@ -73,6 +79,12 @@ def layers():
             yield f"arm{side}_{angle:03d}", {"layer": f"arm{side}", f"arm{side}": angle}
         for elbow in WAVE_ELBOWS:
             yield f"arm{side}_wave_{elbow:+03d}", {"layer": f"arm{side}", f"arm{side}": 150, f"elbow{side}": elbow}
+    yield "side_body", {"layer": "body", "also": "armL", "side": True}
+    for eyes in ("open", "blink", "happy"):
+        for mouth in ("smile", "talk1", "talk2"):
+            yield f"side_head_{eyes}_{mouth}", {"layer": "head", "eyes": eyes, "mouth": mouth, "side": True}
+    for angle in SIDE_ANGLES:
+        yield f"side_armR_{angle:03d}", {"layer": "armR", "side": True, "forward": angle}
 
 
 def main():

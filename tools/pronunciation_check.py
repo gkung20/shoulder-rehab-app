@@ -37,7 +37,7 @@ from src import cues  # noqa: E402
 from src.audio_feedback import spoken_french  # noqa: E402
 from src.pronounce import Pronunciation  # noqa: E402
 from src.speech import VOICE_DIRECTORY, WILLY_BASE_VOICE, WILLY_ENGLISH_VOICE  # noqa: E402
-from src.willy_lines import LANGUAGES, WillyScript, fill  # noqa: E402
+from src.willy_lines import LANGUAGES, VARIANTS, WillyScript, fill  # noqa: E402
 
 VOICES = {"fr": WILLY_BASE_VOICE, "en": WILLY_ENGLISH_VOICE}
 # What the app puts in the fields: counts, a first name, a tip (the text of a correction line).
@@ -72,9 +72,10 @@ def sample_texts(script, languages=LANGUAGES):
             one = (entry.get("one") or {}).get(language)
             if one:
                 templates.append(("one", one))
-            both = (entry.get("both") or {}).get(language)
-            if both:
-                templates.append(("both", both))  # the wording for both-arm exercises
+            for variant in VARIANTS:  # the wordings for both arms and for the arm forward (Phase 10.1)
+                worded = (entry.get(variant) or {}).get(language)
+                if worded:
+                    templates.append((variant, worded))
             for form, template in templates:
                 options = [len(group.split("/")) for group in re.findall(r"\{([^{}]*/[^{}]*)\}", template)]
                 for choice in range(max(options, default=1)):

@@ -152,6 +152,9 @@ S4.02:
   anim: idle
   en: "Step back until your head, shoulders, elbows and hips are on screen."
   fr: "Reculez jusqu'à voir votre tête, vos épaules, vos coudes et vos hanches à l'écran."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "Stand side-on, about 2 metres away, with your whole arm and hip on screen."
+    fr: "Placez-vous de profil, à 2 mètres environ, le bras et la hanche bien visibles."
 S4.03:
   moment: Lighting
   anim: idle
@@ -197,8 +200,16 @@ S4.11:
   anim: calm
   en: "I can't see you yet. Check that the camera is on and facing you."
   fr: "Je ne vous vois pas encore. Vérifiez que la caméra est allumée et tournée vers vous."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "I can't see you yet. Check that the camera is on and beside you."
+    fr: "Je ne vous vois pas encore. Vérifiez que la caméra est allumée et placée à côté de vous."
 
 # --- Scenario 5: screen tour ------------------------------------------------------------
+S4.12:
+  moment: Camera beside the patient (arm forward), instead of the silhouette
+  anim: point
+  en: "Put the camera beside you, at shoulder height. I'll say when I see your side."
+  fr: "Posez la caméra à côté de vous, à hauteur d'épaule. Je vous dis quand je vois votre profil."
 S5.01:
   moment: Avatar view opens, screen dims
   anim: wave
@@ -304,6 +315,9 @@ S6.01:
   both:  # exercises with both arms (Phase 10.1)
     en: "Here is your exercise: raising both arms out to the sides."
     fr: "Voici votre exercice : lever les deux bras sur les côtés."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "Here is your exercise: raising your arm forward."
+    fr: "Voici votre exercice : lever le bras devant vous."
 S6.02:
   moment: "Demo pose: rest"
   anim: demo
@@ -320,6 +334,9 @@ S6.03:
   both:  # exercises with both arms (Phase 10.1)
     en: "Raise them slowly out to the sides, together, elbows straight."
     fr: "Levez-les lentement sur les côtés, en même temps, coudes tendus."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "Raise it slowly in front of you, elbow straight."
+    fr: "Levez-le lentement devant vous, coude tendu."
 S6.04:
   moment: Shoulder highlighted
   anim: demo
@@ -330,6 +347,9 @@ S6.05:
   anim: demo
   en: "Keep your body straight, without leaning to the other side."
   fr: "Gardez le buste droit, sans pencher de l'autre côté."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "Keep your body straight, without leaning back."
+    fr: "Gardez le buste droit, sans vous pencher en arrière."
 S6.06:
   moment: Arm highlighted
   anim: demo
@@ -338,6 +358,9 @@ S6.06:
   both:  # exercises with both arms (Phase 10.1)
     en: "Keep your arms out to the sides, not in front of you."
     fr: "Gardez les bras sur les côtés, pas devant vous."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "Keep your arm straight in front of you, not out to the side."
+    fr: "Gardez le bras bien devant vous, pas sur le côté."
 S6.07:
   moment: "Demo pose: hold at shoulder height"
   anim: demo
@@ -414,6 +437,9 @@ S7.04:
   both:  # exercises with both arms (Phase 10.1)
     en: "I can see your shoulders. Now show me both elbows too."
     fr: "Je vois vos épaules. Montrez-moi aussi vos deux coudes."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "I can see your shoulder. Now show me your elbow too."
+    fr: "Je vois votre épaule. Montrez-moi aussi votre coude."
 S7.05:
   moment: Arm raised during calibration
   anim: calm
@@ -430,6 +456,9 @@ S7.06:
   both:  # exercises with both arms (Phase 10.1)
     en: "I can't see you anymore. Show both shoulders and both elbows."
     fr: "Je ne vous vois plus. Montrez vos deux épaules et vos deux coudes."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "I can't see you anymore. Show your shoulder, elbow and hip."
+    fr: "Je ne vous vois plus. Montrez votre épaule, votre coude et votre hanche."
 S7.07:
   moment: Calibration done
   anim: nod
@@ -443,6 +472,9 @@ S7.08:
   both:  # exercises with both arms (Phase 10.1)
     en: "Slowly raise both arms out to the sides."
     fr: "Levez doucement les deux bras sur les côtés."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "Slowly raise your arm in front of you."
+    fr: "Levez doucement le bras devant vous."
 S7.09:
   moment: Movement 1, rising
   anim: mirror
@@ -674,11 +706,17 @@ E3.02:
   both:  # exercises with both arms (Phase 10.1)
     en: "Show both shoulders and keep your arms at rest."
     fr: "Montrez vos deux épaules et gardez les bras au repos."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "Stand side-on and keep your arm at rest."
+    fr: "Restez de profil et gardez le bras au repos."
 E3.03:
   moment: Shoulders unclear
   anim: point
   en: "I can't quite see your shoulders. Adjust the framing a little."
   fr: "Je ne distingue pas bien vos épaules. Ajustez légèrement le cadrage."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "I can't quite see your shoulder. Adjust the framing a little."
+    fr: "Je ne distingue pas bien votre épaule. Ajustez légèrement le cadrage."
 E3.04:
   moment: Shoulders found, elbow missing
   anim: point
@@ -708,6 +746,9 @@ E3.07:
   anim: calm
   en: "I can't see you anymore. Adjust the framing to show your shoulders."
   fr: "Je ne vous distingue plus. Ajustez le cadrage pour montrer vos épaules."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "I can't see you anymore. Adjust the framing to show your side."
+    fr: "Je ne vous distingue plus. Ajustez le cadrage pour montrer votre profil."
 E3.08:
   moment: Shoulders and elbow needed
   anim: point
@@ -716,6 +757,9 @@ E3.08:
   both:  # exercises with both arms (Phase 10.1)
     en: "Show both shoulders and both elbows."
     fr: "Montrez les deux épaules et les deux coudes."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "Show your shoulder, elbow and hip on the camera's side."
+    fr: "Montrez l'épaule, le coude et la hanche du côté de la caméra."
 E3.09:
   moment: Nobody facing the camera
   anim: point
@@ -728,6 +772,26 @@ E3.10:
   anim: nod
   en: "Got it!"
   fr: "C'est noté !"
+E3.11:
+  moment: Camera beside the patient, but the patient faces it (arm forward)
+  anim: point
+  en: "Turn sideways: the camera should see you side-on."
+  fr: "Tournez-vous de côté : la caméra doit vous voir de profil."
+E3.12:
+  moment: Camera beside the patient, the other arm nearest it (arm forward)
+  anim: point
+  en: "Turn around: your working arm should be nearest the camera."
+  fr: "Faites demi-tour : le bras travaillé doit être du côté de la caméra."
+E3.13:
+  moment: Shoulder, elbow or hip of the camera's side not seen (arm forward)
+  anim: point
+  en: "Show your shoulder, elbow and hip on the camera's side."
+  fr: "Montrez l'épaule, le coude et la hanche du côté de la caméra."
+E3.14:
+  moment: Setup starts, camera beside the patient (arm forward)
+  anim: calm
+  en: "Stand side-on and keep your arm relaxed by your side."
+  fr: "Restez de profil, le bras détendu le long du corps."
 E4.01:
   moment: Ready, arm at rest
   anim: idle
@@ -736,6 +800,9 @@ E4.01:
   both:  # exercises with both arms (Phase 10.1)
     en: "Whenever you like, gently raise both arms to the sides."
     fr: "Quand vous voulez, levez doucement les deux bras sur les côtés."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "Whenever you like, gently raise your arm in front of you."
+    fr: "Quand vous voulez, levez doucement le bras devant vous."
 E4.02:
   moment: Rising
   anim: mirror
@@ -1091,3 +1158,6 @@ E9.12:
   anim: point
   en: "Sit facing the camera, placed at chest height, 1.5 to 2 metres away."
   fr: "Asseyez-vous face à la caméra, posée à hauteur de poitrine, à 1,5 à 2 mètres."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "Sit side-on to the camera, placed at chest height, 1.5 to 2 metres away."
+    fr: "Asseyez-vous de profil, la caméra à hauteur de poitrine, à 1,5 à 2 mètres."

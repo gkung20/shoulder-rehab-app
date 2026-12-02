@@ -74,6 +74,7 @@ class AvatarStage:
                 self.base.destroy()
                 raise
         self.motion=AvatarMotion()
+        self.heading=0.  # side-on (arm forward): both figures turn a quarter (Phase 10.1)
         self.natural_time=0.
         self._natural_timestamp=None
         self.closed=False
@@ -156,13 +157,32 @@ class AvatarStage:
                 node.lookAt(*map(float,b))  # Panda's local Y axis points along the limb.
                 node.setScale(.075,length/2,.075)
 
+    def _roots(self):
+        if self.characters:
+            return [character.root for character in self.characters.values()]
+        return [next(iter(figure.values()))[0].getParent() for figure in self.figures]
+
+    def turn(self,processor):
+        """Side-on exercises (arm forward, Phase 10.1): both figures turn a quarter, the working arm
+        toward the viewer, so the raise is seen in profile; otherwise they face the viewer."""
+        heading=0.
+        if getattr(processor,"side_view",False):
+            shown="left" if processor.arm == "right" else "right"  # the figures mirror the patient
+            heading=-90. if shown == "left" else 90.  # Panda's H turns +X toward +Y
+        if heading != self.heading:
+            self.heading=heading
+            for root in self._roots():
+                root.setH(heading)
+
     def render(self,analysis,processor,mode,source_size,output_size):
         if self._natural_timestamp is not None and mode in ('ready','running'):
             self.natural_time+=max(0.,min(.1,analysis.timestamp_sec-self._natural_timestamp))
         self._natural_timestamp=analysis.timestamp_sec
+        self.turn(processor)
         coach,user=self.motion.update(analysis,mode,*source_size,processor.arm,
             processor.config.abduction.target_min_deg,processor.config.timing.min_hold_time_sec,
-            processor.config.filtering.min_landmark_visibility)
+            processor.config.filtering.min_landmark_visibility,
+            plane="sagittal" if getattr(processor,"side_view",False) else "frontal")
         tracked=any(all(p is not None for p in points) for points in user.values())
         display_pose=self.motion.display_pose
         self.resting_sides=self.motion.resting_sides

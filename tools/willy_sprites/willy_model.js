@@ -123,12 +123,19 @@ function buildWilly(THREE, accentHex = 0xf07a22) {
     a.sh.rotation.set(0, 0, s * (deg * Math.PI / 180 + 0.12));
     a.el.rotation.set(-0.15, 0, s * elbowDeg * Math.PI / 180);
   }
+  // Pose: an arm raised forward (flexion, Phase 10.1), in degrees (0 = arm down), for Willy seen
+  // side-on. The arm stays a little away from the body, the elbow soft.
+  function setForward(side, deg) {
+    const s = side === 'R' ? 1 : -1, a = arms[side];
+    a.sh.rotation.set(-deg * Math.PI / 180, 0, s * 0.12);
+    a.el.rotation.set(-0.15, 0, 0);
+  }
   function setFace(eyesState, mouthState) {
     eyes.forEach(e => { e.open.visible = eyesState !== 'happy'; e.happy.visible = eyesState === 'happy'; e.open.scale.y = eyesState === 'blink' ? 0.1 : 1; });
     smile.visible = mouthState === 'smile';
     mouth.visible = mouthState !== 'smile';
     mouth.scale.set(mouthState === 'talk2' ? 1.1 : 0.9, mouthState === 'talk2' ? 0.85 : 0.35, 1);
   }
-  return {willy, torso, head, arms, setArm, setFace, neck: new THREE.Vector3(0, 1.2 + 0.7, 0)};
+  return {willy, torso, head, arms, setArm, setForward, setFace, neck: new THREE.Vector3(0, 1.2 + 0.7, 0)};
 }
 if (typeof module !== 'undefined') module.exports = {buildWilly};

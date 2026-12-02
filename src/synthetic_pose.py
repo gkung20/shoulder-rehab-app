@@ -5,7 +5,8 @@ regression tests: the shoulders are 0.35 apart, the upper arm is 0.20 long and t
 whole arm 0.36. Both arms can be raised sideways, the body can turn around the
 vertical axis (`yaw`), move (`center`, `shift_y`) or sit (hips and knees hidden).
 It returns `(normalized, world)`: 33 `Point2D` in [0, 1] image coordinates and
-33 `Point3D` in metres-like body coordinates, as `PoseDetector` would.
+33 `Point3D` in metres-like body coordinates, as `PoseDetector` would. `side_body()` builds
+the same person side-on to the camera, raising one arm forward (flexion).
 """
 from __future__ import annotations
 
@@ -73,6 +74,52 @@ def body(right=0., left=0., *, width=640, height=480, visibility=1., mirrored=Fa
             image_x, world_x = 1 - image_x, -world_x
         normalized.append(Point2D(image_x, image_y, vis))
         world.append(Point3D(world_x, y - .5, world_z, vis))
+    return normalized, world
+
+
+TRUNK = .45  # shoulder to hip, image-height units (as in `body`)
+
+
+def side_body(angle=0., arm="right", *, facing="right", width=640, height=480, visibility=1.,
+              far_visibility=.5, lean=0., center=.775, shift_y=0., mirrored=False):
+    """A synthetic person side-on to the camera (flexion, Phase 10.1).
+
+    `arm` is the side nearest the camera; that arm is raised forward by `angle` degrees from the
+    trunk line (negative: backward). The person faces the `facing` side of the image; `lean`
+    tilts the trunk back by that many degrees (the hips stay put). The far side is partly hidden:
+    its landmarks get `far_visibility`. Returns `(normalized, world)` like `body`.
+    """
+    near = {"right": (R_SHOULDER, R_ELBOW, R_WRIST, R_HIP, R_KNEE, R_ANKLE, R_EAR),
+            "left": (L_SHOULDER, L_ELBOW, L_WRIST, L_HIP, L_KNEE, L_ANKLE, L_EAR)}
+    far_side = "left" if arm == "right" else "right"
+    sign = 1. if facing == "right" else -1.
+    lean_rad, arm_rad = math.radians(lean), math.radians(lean + angle)
+    # Body space: u forward (toward where the person faces), y down from the top.
+    hip = (0., .7)
+    shoulder = (hip[0] - TRUNK * math.sin(lean_rad), hip[1] - TRUNK * math.cos(lean_rad))
+    points = {i: (shoulder[0], .1) for i in range(33)}
+    for side, du in ((arm, 0.), (far_side, .015)):  # the far shoulder shows just behind the near one
+        sh, el, wr, hp, kn, an, ear = near[side]
+        s_u = shoulder[0] + du
+        down = lean_rad if side == far_side else arm_rad
+        points.update({
+            sh: (s_u, shoulder[1]), hp: (hip[0] + du, hip[1]), kn: (du, .85), an: (du, .98),
+            ear: (s_u + .01, shoulder[1] - .15),
+            el: (s_u + UPPER_ARM * math.sin(down), shoulder[1] + UPPER_ARM * math.cos(down)),
+            wr: (s_u + WHOLE_ARM * math.sin(down), shoulder[1] + WHOLE_ARM * math.cos(down)),
+        })
+    points[NOSE] = (shoulder[0] + .09, shoulder[1] - .13)
+    hidden = set(near[far_side])
+    normalized, world = [], []
+    for index in range(33):
+        u, y = points[index]
+        vis = far_visibility if index in hidden else visibility
+        image_x, world_x = (center + sign * u) * height / width, sign * u
+        if mirrored:
+            image_x, world_x = 1 - image_x, -world_x
+        depth = .15 if index in hidden else -.15 if index in near[arm] else 0.
+        normalized.append(Point2D(image_x, y + shift_y, vis))
+        world.append(Point3D(world_x, y - .5, depth, vis))
     return normalized, world
 
 
