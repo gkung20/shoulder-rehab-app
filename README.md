@@ -264,6 +264,23 @@ python tools/silhouette_frames/render_frames.py --body build/bodies/makehuman-fe
 python tools/silhouette_frames/render_frames.py --body build/bodies/makehuman-male.json --out assets/silhouette/makehuman-male
 ```
 
+## Plein écran
+
+Le bouton **Plein écran** (en bas, ou les touches **F** ou **V**) agrandit la caméra à tout l'écran
+pour mieux se voir. Willy reste en bas à gauche et bouge avec le patient ; à côté de lui, la consigne
+du moment ; en haut à droite, le compteur (et la série) avec la barre de maintien ; en bas à droite,
+les boutons de la séance : **Commencer / Faire une pause / Reprendre**, **Terminer** et **J'ai mal**
+pendant la séance, et **Écran normal** pour revenir (ou **Échap**). Les répliques de Willy
+s'affichent dans sa bulle, au-dessus de la consigne, et celles qui montrent un bouton l'entourent.
+
+- L'image n'est jamais recadrée : elle est aussi grande que possible, centrée, et prend toute la
+  fenêtre quand leurs formats sont les mêmes (caméra 16:9 sur un écran 16:9).
+- La fenêtre passe elle-même en plein écran, et reprend sa taille en revenant.
+- L'écran normal revient de lui-même pour la visite de Willy, l'aide et le bilan ; la fin de la
+  séance quitte le plein écran.
+- Le texte reste lisible sur n'importe quelle image (panneaux sombres translucides, au moins 7:1),
+  et le texte agrandi et le contraste élevé s'y appliquent aussi.
+
 ## Coach 3D retiré
 
 Le médecin 3D qui montrait le mouvement et la figure 3D qui copiait le patient ont été retirés le
@@ -626,7 +643,10 @@ Les boutons à l’écran suffisent. Raccourcis clavier facultatifs :
 - **`D`** : Afficher / Masquer les mesures
 - **`H`** : Ouvrir / Fermer l’aide (le suivi reste en pause)
 - **`M`** : Activer / Désactiver le mode miroir
-- **`Q`** ou **`Échap`** : Quitter proprement
+- **`G`** : Afficher / Masquer la silhouette
+- **`F`** (ou **`V`**) : Plein écran : la caméra remplit l'écran ; **`Échap`** pour revenir
+- **`P`** : J'ai mal (pendant la séance)
+- **`Q`** ou **`Échap`** : Quitter proprement (en plein écran, `Échap` revient d'abord à l'écran normal)
 
 ### Option C : Tableau de Bord Web Streamlit (`app_streamlit.py`)
 Interface complète destinée au patient et au kinésithérapeute :

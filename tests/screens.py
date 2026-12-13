@@ -93,6 +93,15 @@ def screen_makers(language="fr", guide=None):
                      TourButton("next", "Suivant" if language == "fr" else "Next", True)],
             spotlight=(26, 750, 210, 806), progress=(4, 6)))),
         ("pin", lambda: render_pin(PinPad(message="Code incorrect."), SIZE, language)),
+        # The full-screen camera (13 Dec): ready, during a set with Willy's line, at rest between sets.
+        ("full_ready", dashboard("ready", FrameAnalysis(1., metrics={}), full_camera=True, full_view=True)),
+        ("full_running", dashboard("running", full_camera=True, full_view=True, sets=sets, now=1.,
+                                   overlay=Overlay(bubble=["Essayez de rejoindre votre zone cible, sans forcer."
+                                                           if language == "fr" else
+                                                           "Try to reach your target zone, without forcing."],
+                                                   compact=True))),
+        ("full_rest", dashboard("paused", FrameAnalysis(1., metrics={}), full_camera=True, full_view=True,
+                                sets=sets, now=10.)),
     ]
     plan = Plan.from_config(config)
     for page in ("plan", "device"):

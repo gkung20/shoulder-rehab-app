@@ -22,7 +22,7 @@ from src.willy_overlay import Overlay, TourButton
 # Dashboard zones (logical 1280 x 840 coordinates) that the tour lights up.
 ZONES = dict(L.TOUR_ZONES)  # spotlight rectangles, from src.layout
 
-SCREEN_TOUR = (("S5.01", None), ("S5.02", "top_bar"), ("S5.03", "arm_buttons"),
+SCREEN_TOUR = (("S5.01", None), ("S5.02", "top_bar"), ("S5.03", "arm_buttons"), ("S5.07", "fullscreen_button"),
                ("S5.08", "guidance"), ("S5.09", "counter"), ("S5.10", "progress"), ("S5.11", "steps"),
                ("S5.12", "result_line"), ("S5.13", "main_button"), ("S5.14", "finish_button"),
                ("S5.15", "details_button"), ("S5.16", "help_button"), ("S5.17", "close_button"),

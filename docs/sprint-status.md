@@ -29,7 +29,7 @@ Updated after every phase.
 | 9 Willy polish | done | mouth follows the voice, points and looks at each zone, idle variety, pronunciation pass, express tour, chattiness |
 | 10 More for patients | done | both arms sideways, arm forward with the camera at the side (2 Dec), accessibility page, week dots and badges; 10.4 not chosen |
 | 11 New silhouette body | done, waiting for approval | half-body framing (Marwane, 27 Nov); CC0 MakeHuman bodies (woman, man) in the physio settings, the current body stays the default; before/after sheet sent |
-| After the sprint (13 Dec) | done | 3D coach and patient figure removed (Marwane) |
+| After the sprint (13 Dec) | done | 3D coach and patient figure removed (Marwane); full-screen camera with Willy, the guidance and the count |
 
 ## Desktop folder
 
@@ -37,7 +37,7 @@ Updated after every phase.
 - Installed there: `pose_landmarker_full.task`, `pose_landmarker_lite.task`, `hand_landmarker.task`,
   `fr_FR-tom-medium` and `en_US-ryan-medium`. Python 3.13 on Windows (see `constraints-windows-py313.txt`).
 - No shell on the PC this run, so files are synced by copying.
-- Last synced: the arm-forward exercise, 2 Dec (the commit that adds this line); updated after each phase.
+- Last synced: the full-screen camera, 13 Dec (the commit that adds this line); updated after each phase.
 
 ## Baseline (before)
 
@@ -278,9 +278,28 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
   them (nothing they checked remains); the app test that checks pausing stops the pose model keeps
   that check. Old profiles keep loading (the coach choice is ignored), and `--no-avatars`,
   `--hands` and `--no-hands` are still accepted and do nothing. Licence blocker B4 is closed.
+- 13 Dec, Marwane: the camera can go full screen "to better see myself", with Willy in the bottom-left
+  corner, the messages and the count. The "Plein écran" button takes the old view button's place
+  (keys F and V; Échap leaves it, a second Échap closes as before). The view has its own canvas,
+  840 units tall and as wide as the window's shape, so nothing is letterboxed in a 16:9 window;
+  the picture is fitted, never cropped (a raised arm must not leave it). Willy bottom-left facing
+  the picture, his bubble above the guidance (which sits between him and the buttons and grows
+  upward), the count top-right with the hold bar, and the session's buttons stacked bottom-right:
+  the main one, Terminer and J'ai mal during a session (safety first), and Écran normal. A line of
+  Willy's that points at the main, Terminer or J'ai mal button rings that button here. The window
+  itself goes full screen and comes back. The tour, the help and the results keep the normal
+  screen (their spotlights and panels are laid out for it); the end of a session leaves the full
+  screen. Panels are dark and 76 % opaque, so white text stays above 7:1 even over a white wall;
+  the accessibility tests draw the new view too (large text, high contrast, English).
 
 ## To test on the PC
 
+- After the full-screen camera (13 Dec): on the session screen, press "Plein écran" (or F). The
+  camera should fill the screen, with Willy in the bottom-left corner, the message beside him, the
+  count in the top-right corner, and Commencer (then Faire une pause, Terminer, J'ai mal) and Écran
+  normal in the bottom-right corner. Do a few movements: Willy moves with you and the count goes
+  up. Press Échap: back to the normal screen (a second Échap closes the app). Check that the help
+  (H) shows the normal screen, and that Terminer leaves the full screen. The 3D figures are gone.
 - After the arm-forward exercise (2 Dec): Réglages kiné (0000) → Exercice: "Bras devant", save.
   Put the camera beside you at shoulder height, about 2 m away, and stand side-on with the chosen
   arm toward the camera. Check that facing the camera makes Willy say "Tournez-vous de côté", that

@@ -1,5 +1,5 @@
 """Patient-facing controls shared by the drawing and native mouse hit testing."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from src import layout as L
 
@@ -19,10 +19,17 @@ LANGUAGE_BUTTON = L.LANGUAGE_BUTTON
 
 
 def patient_buttons(mode="running", arm="right", audio_enabled=True, details=False, help_visible=False,
-                    silhouette=False, language="fr", results=False):
-    """Every button of the patient screen. Labels are French; the screen translates them when drawing."""
+                    silhouette=False, language="fr", results=False, full_camera=False, full_view=False, width=None):
+    """Every button of the patient screen. Labels are French; the screen translates them when drawing.
+
+    `full_camera`: the patient chose the full-screen camera. `full_view`: that view is drawn now,
+    `width` wide (src.layout.full_canvas_size), with only the session's own buttons, stacked in its
+    bottom-right corner (the normal screen comes back for the tour, the help and the results).
+    """
     primary = {"ready": ("start", "Commencer"), "running": ("pause", "Faire une pause"),
                "paused": ("resume", "Reprendre"), "finished": ("restart", "Nouvelle séance")}[mode]
+    if full_view:
+        return full_camera_buttons(mode, primary, width or L.CANVAS_SIZE[0])
     buttons = [
         # Both-arm exercise (arm "both"): the two buttons show as chosen and can't be pressed.
         PatientButton("arm_right", "Bras droit", L.ARM_RIGHT_BUTTON, mode in ("ready","paused") and arm != "both",
@@ -35,6 +42,8 @@ def patient_buttons(mode="running", arm="right", audio_enabled=True, details=Fal
         PatientButton("finish" if mode in ("running","paused") else "results",
                       "Terminer" if mode in ("running","paused") else "Mon bilan", L.FINISH_BUTTON,
                       mode in ("running","paused") or results),
+        PatientButton("fullscreen", "Écran normal" if full_camera else "Plein écran", L.FULLSCREEN_BUTTON,
+                      selected=full_camera),
         # During a session this place belongs to "J'ai mal" (key P); "Mesures" stays on key D.
         (PatientButton("hurt", "J'ai mal", L.DETAILS_BUTTON, tone="pain") if mode in ("running", "paused") else
          PatientButton("details", "Masquer les mesures" if details else "Mesures", L.DETAILS_BUTTON, selected=details)),
@@ -52,6 +61,16 @@ def patient_buttons(mode="running", arm="right", audio_enabled=True, details=Fal
     return buttons
 
 
+def full_camera_buttons(mode, primary, width):
+    """The full-screen camera's buttons: the main one, Terminer and J'ai mal during a session,
+    and the way back to the normal screen (key Échap too)."""
+    chosen = [PatientButton(*primary, None, primary=True)]
+    if mode in ("running", "paused"):
+        chosen += [PatientButton("finish", "Terminer", None), PatientButton("hurt", "J'ai mal", None, tone="pain")]
+    chosen.append(PatientButton("fullscreen", "Écran normal", None, selected=True))
+    return [replace(button, bounds=bounds) for button, bounds in zip(chosen, L.full_buttons(width, len(chosen)))]
+
+
 def dashboard_action_at(x, y, **state):
     for button in patient_buttons(**state):
         left,top,right,bottom = button.bounds
@@ -66,6 +85,7 @@ class PatientControls:
     details: bool = False
     help_visible: bool = False
     silhouette: bool = False
+    full_camera: bool = False  # the camera fills the screen (13 Dec); the session's end turns it off
 
     def apply(self, action):
         """Return whether an action is valid; resource effects belong to the app."""
@@ -75,12 +95,17 @@ class PatientControls:
         if (self.mode,action) in transitions:
             self.mode = transitions[self.mode,action]
             self.help_visible = False
+            if self.mode == "finished":
+                self.full_camera = False  # the results are read on the normal screen
             return True
         if action == "details":
             self.details = not self.details
             return True
         if action == "silhouette":
             self.silhouette = not self.silhouette
+            return True
+        if action == "fullscreen":
+            self.full_camera = not self.full_camera
             return True
         if action == "help":
             self.help_visible = not self.help_visible
@@ -91,5 +116,6 @@ class PatientControls:
             return self.mode in ("ready","paused")
         if action == "replay_tour":
             self.help_visible = False
+            self.full_camera = False  # the tour shows the normal screen
             return True
         return action in ("audio","quit","mirror","language")

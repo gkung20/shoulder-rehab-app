@@ -220,6 +220,11 @@ S5.03:
   anim: point
   en: "The arm can only be changed before you start or during a pause."
   fr: "Le bras se change seulement avant de commencer ou pendant une pause."
+S5.07:
+  moment: Full-screen button glows
+  anim: point
+  en: "This button shows the camera full screen, so you see yourself better."
+  fr: "Ce bouton affiche la caméra en plein écran, pour mieux vous voir."
 S5.08:
   moment: Guidance text lights up
   anim: point

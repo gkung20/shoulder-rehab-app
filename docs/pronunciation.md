@@ -4,8 +4,8 @@ Every line Willy can say, read by its voice's phonemizer (Piper, espeak-ng), on 
 
 | Language | Voice | Texts read | Problems | Respelled | Numbers to listen to |
 | --- | --- | ---: | ---: | ---: | ---: |
-| en | en_US-ryan-medium | 242 | 0 | 0 | 23 |
-| fr | fr_FR-tom-medium | 246 | 0 | 2 | 23 |
+| en | en_US-ryan-medium | 243 | 0 | 0 | 23 |
+| fr | fr_FR-tom-medium | 247 | 0 | 2 | 23 |
 
 ## Problems
 

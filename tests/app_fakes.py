@@ -80,6 +80,10 @@ class ScriptedWindow:
         self.closed = False
         self.last = None
         self.keys = []
+        self.fullscreen = []  # each change of the window's full-screen state, in order
+
+    def set_fullscreen(self, on):
+        self.fullscreen.append(on)
 
     def open(self, size, on_mouse):
         self.on_mouse = on_mouse

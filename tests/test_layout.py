@@ -25,6 +25,7 @@ def test_tour_zones_come_from_the_layout_and_contain_their_buttons():
         "top_bar": ("arm_right", "arm_left", "audio"),
         "main_button": ("pause",),
         "finish_button": ("finish",),
+        "fullscreen_button": ("fullscreen",),
         "details_button": ("hurt",),  # during a session; "Mesures" there before and after
         "help_button": ("help",),
         "close_button": ("quit",),

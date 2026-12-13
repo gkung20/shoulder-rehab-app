@@ -62,6 +62,7 @@ AUDIO_BUTTON = Rect(1070, 22, 1248, 76)
 # --- Exercise screen: bottom bar ----------------------------------------------------------
 MAIN_BUTTON = Rect(32, 750, 248, 806)
 FINISH_BUTTON = Rect(264, 750, 420, 806)
+FULLSCREEN_BUTTON = Rect(436, 750, 614, 806)  # "Plein écran": the camera fills the screen (13 Dec)
 DETAILS_BUTTON = Rect(630, 750, 814, 806)
 HELP_BUTTON = Rect(830, 750, 998, 806)
 QUIT_BUTTON = Rect(1096, 750, 1248, 806)
@@ -101,9 +102,53 @@ TOUR_ZONES = {
     "result_line": RESULT_LINE,
     "main_button": MAIN_BUTTON,
     "finish_button": FINISH_BUTTON,
+    "fullscreen_button": FULLSCREEN_BUTTON,
     "details_button": DETAILS_BUTTON,
     "help_button": HELP_BUTTON,
     "close_button": QUIT_BUTTON,
     "willy": WILLY_BOX,
     "silhouette_button": SILHOUETTE_ON_BUTTON,
 }
+
+
+# --- Full-screen camera (Marwane, 13 Dec) --------------------------------------------------
+# The camera fills the window. This view has its own canvas: FULL_HEIGHT tall and as wide as
+# the window's shape, so nothing is letterboxed; everything is placed from the corners.
+FULL_HEIGHT = 840
+FULL_MIN_WIDTH = 900     # narrower windows letterbox this canvas (the message needs the room)
+FULL_MARGIN = 18
+FULL_BUTTON = (236, 54)  # width, height of the stacked buttons (bottom right)
+FULL_GAP = 10
+
+
+def full_canvas_size(output_size):
+    """The full-screen view's canvas for a window of `output_size` physical pixels."""
+    width, height = output_size
+    if width <= 0 or height <= 0:
+        return CANVAS_SIZE
+    return max(FULL_MIN_WIDTH, round(FULL_HEIGHT * width / height)), FULL_HEIGHT
+
+
+def full_willy_box(width):
+    """Willy, in the bottom-left corner (the shape of the session screen's WILLY_BOX)."""
+    return Rect(FULL_MARGIN, FULL_HEIGHT - FULL_MARGIN - 300, FULL_MARGIN + 226, FULL_HEIGHT - FULL_MARGIN)
+
+
+def full_counter(width):
+    """The repetition count, in the top-right corner."""
+    return Rect(width - FULL_MARGIN - FULL_BUTTON[0], FULL_MARGIN, width - FULL_MARGIN, FULL_MARGIN + 176)
+
+
+def full_buttons(width, count):
+    """`count` buttons stacked in the bottom-right corner, top to bottom."""
+    w, h = FULL_BUTTON
+    x1 = width - FULL_MARGIN
+    top = FULL_HEIGHT - FULL_MARGIN - count * h - (count - 1) * FULL_GAP
+    return [Rect(x1 - w, top + i * (h + FULL_GAP), x1, top + i * (h + FULL_GAP) + h) for i in range(count)]
+
+
+def full_message(width):
+    """The room for the guidance, between Willy and the buttons; its text sits at the bottom."""
+    willy = full_willy_box(width)
+    return Rect(willy.x1 + 14, FULL_MARGIN + 176 + 24, width - FULL_MARGIN - FULL_BUTTON[0] - 14,
+                FULL_HEIGHT - FULL_MARGIN)

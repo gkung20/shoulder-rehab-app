@@ -287,16 +287,17 @@ WILLY_BOX=L.WILLY_BOX  # Right column, beside the repetition count: visible in e
 WILLY_STAGE_BOX=L.WILLY_STAGE_BOX  # The exercise demo: Willy steps into the large panel.
 
 
-def _draw_willy(canvas,p,willy,analysis,mode,processor,mirror,speaking,box=WILLY_BOX,spotlight=None):
+def _draw_willy(canvas,p,willy,analysis,mode,processor,mirror,speaking,box=WILLY_BOX,spotlight=None,toward="L"):
     """Willy, the guide, is always on screen; he only reflects state already computed.
 
-    With a zone in the tour's spotlight, he points at it and looks at it (Phase 9.2).
+    With a zone in the tour's spotlight, he points at it and looks at it (Phase 9.2). `toward`:
+    the side of the screen where the patient's image is (on his right in the full-screen view).
     """
     guide=willy if willy is not None else shared_guide()
     if guide is None:
         return None
-    guide.point_side="R" if box == WILLY_STAGE_BOX else "L"  # point toward the bubble / the screen
-    guide.glance_side="L"  # when nothing happens, he glances at the patient's image
+    guide.point_side="R" if box == WILLY_STAGE_BOX else toward  # point toward the bubble / the screen
+    guide.glance_side=toward  # when nothing happens, he glances at the patient's image
     guide.point_at(None if spotlight is None else ((spotlight[0]+spotlight[2])/2,(spotlight[1]+spotlight[3])/2),box)
     guide.update(analysis,mode,processor,mirror=mirror,speaking=speaking)
     x1,y1,x2,y2=p.box(box)
@@ -364,11 +365,11 @@ def _pill(p,xy,text,size=16,dot=None,center=False):
     p.text((x+14+(26 if dot else 0),y+7),text,size,TEXT,True)
 
 
-def _silhouette_labels(p,guide_text):
+def _silhouette_labels(p,guide_text,placement_at=(46,144),instruction_at=(446,546)):
     instruction,placement,alignment=guide_text
     dot=(70,160,214) if alignment is None else (60,170,80) if alignment[0] else (245,140,40)
-    _pill(p,(46,144),placement,15,dot)
-    _pill(p,(446,546),instruction,18,center=True)
+    _pill(p,placement_at,placement,15,dot)
+    _pill(p,instruction_at,instruction,18,center=True)
 
 
 IN_STAGE_BUTTONS=("silhouette","replay_tour")
@@ -376,7 +377,7 @@ IN_STAGE_BUTTONS=("silhouette","replay_tour")
 
 @lru_cache(maxsize=16)
 def _chrome(width,height,lang,mode,arm,audio_enabled,details,help_visible,silhouette,results,show_controls,
-            access=None):
+            full_camera=False,access=None):
     """The parts of the patient screen that only change with its state, not with each frame.
 
     `access` (the accessibility settings' key) is only there so that a change redraws them.
@@ -390,7 +391,8 @@ def _chrome(width,height,lang,mode,arm,audio_enabled,details,help_visible,silhou
     p.rule(32,732,1248,732)
     if show_controls:
         for button in patient_buttons(mode=mode,arm=arm,audio_enabled=audio_enabled,details=details,
-                                      help_visible=help_visible,silhouette=silhouette,language=lang,results=results):
+                                      help_visible=help_visible,silhouette=silhouette,language=lang,results=results,
+                                      full_camera=full_camera):
             if button.action not in IN_STAGE_BUTTONS:
                 _button(p,button)
     else:
@@ -404,18 +406,24 @@ def _chrome(width,height,lang,mode,arm,audio_enabled,details,help_visible,silhou
 def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_enabled=True,audio_status="",
                      *,mode="running",details=False,help_visible=False,show_controls=True,output_size=None,
                      willy=None,speaking=False,silhouette=False,lang="fr",overlay=None,sets=None,now=0.,results=False,
-                     guidance=None,cache=True):
+                     guidance=None,cache=True,full_camera=False,full_view=False):
     """The patient screen. `overlay` (src.willy_overlay.Overlay) adds Willy's bubble and the tour's spotlight.
 
     What doesn't change from frame to frame (background, title, top and bottom bars, footer) is
     drawn once per state into a cached layer (`cache=False` draws it fresh, for tests).
+    `full_camera`: the patient chose the full-screen camera; `full_view`: draw that view now
+    (src.desktop_app decides when: not during the tour, the help or the results).
     """
     width,height=output_size or CANVAS_SIZE
     if width <= 0 or height <= 0:
         width,height=CANVAS_SIZE
+    if full_view:
+        return _render_full_camera(camera_frame,analysis,processor,(width,height),mirror=mirror,mode=mode,
+                                   details=details,willy=willy,speaking=speaking,silhouette=silhouette,lang=lang,
+                                   overlay=overlay,sets=sets,now=now,guidance=guidance)
     viewport=canvas_viewport(CANVAS_SIZE,width,height)
     chrome_key=(width,height,lang,mode,processor.arm,audio_enabled,details,help_visible,
-                silhouette,results,show_controls,accessibility.current().key())
+                silhouette,results,show_controls,full_camera,accessibility.current().key())
     canvas=(_chrome(*chrome_key) if cache else _chrome.__wrapped__(*chrome_key)).copy()
     p=_Painter(canvas,viewport,lang)
     p.text((32,108),"CAMÉRA",11,MUTED)
@@ -508,6 +516,7 @@ def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_ena
               "Montrez les deux épaules et le coude du bras suivi.",
               "Commencez, puis gardez le bras baissé quelques instants.",
               "Suivez Willy et le texte : lever, maintenir, redescendre.",
+              "« Plein écran » (touche F) agrandit la caméra ; Échap pour revenir.",
               "Faites une pause quand vous en avez besoin. Arrêtez en cas de douleur."]
         # The tips shrink (large text) until all of them fit in the panel ("Revoir la visite" is at the top).
         room=570-235
@@ -526,9 +535,135 @@ def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_ena
     guide=_draw_willy(canvas,p,willy,analysis,mode,processor,mirror,speaking,willy_box,spotlight)
     if show_controls:  # buttons inside the stage go over the camera; the bars' buttons are in the cached layer
         for button in patient_buttons(mode=mode,arm=processor.arm,audio_enabled=audio_enabled,details=details,
-                                      help_visible=help_visible,silhouette=silhouette,language=lang,results=results):
+                                      help_visible=help_visible,silhouette=silhouette,language=lang,results=results,
+                                      full_camera=full_camera):
             if button.action in IN_STAGE_BUTTONS:
                 _button(p,button)
     if overlay is not None:
         _draw_overlay(canvas,p,overlay,guide,willy_box)
+    return cv2.cvtColor(np.asarray(canvas),cv2.COLOR_RGB2BGR)
+
+
+# --------------------------------------------------------------------------- full-screen camera
+FULL_BG=(12,13,14)          # around the picture, when its shape differs from the window's
+PANEL=(16,18,20)            # the translucent panels over the picture
+ON_PANEL=(255,255,255)
+ON_PANEL_MUTED=(208,212,216)
+
+
+def _shade(canvas,p,rect,alpha=.76,radius=16):
+    """A dark translucent panel over the camera image: its text reads on any picture
+    (white on it stays above 7:1 even over a white wall)."""
+    x1,y1,x2,y2=p.box(rect)
+    x1,y1,x2,y2=max(0,x1),max(0,y1),min(canvas.width,x2),min(canvas.height,y2)
+    if x2 <= x1 or y2 <= y1:
+        return
+    if p.access.high_contrast:
+        alpha=max(alpha,.88)
+    mask=Image.new("L",(x2-x1,y2-y1),0)
+    ImageDraw.Draw(mask).rounded_rectangle((0,0,x2-x1-1,y2-y1-1),radius=max(1,round(radius*p.scale)),
+                                           fill=round(255*alpha))
+    canvas.paste(Image.new("RGB",mask.size,PANEL),(x1,y1),mask)
+
+
+def full_video_rect(canvas_size,frame_shape):
+    """Where the camera image is drawn in the full-screen view (logical units): as large as it
+    fits, centred, never cropped, so the patient sees all that the camera sees."""
+    width,height=canvas_size
+    vh,vw=frame_shape[:2]
+    scale=min(width/vw,height/vh)
+    w,h=vw*scale,vh*scale
+    return L.Rect(round((width-w)/2),round((height-h)/2),round((width+w)/2),round((height+h)/2))
+
+
+def _full_spotlight(overlay,buttons):
+    """The full view's own button that Willy's line points at (main, Terminer, J'ai mal), if any."""
+    spotlight=getattr(overlay,"spotlight",None)
+    if spotlight is None:
+        return None
+    zones={"main_button":("start","pause","resume"),"finish_button":("finish",),"details_button":("hurt",)}
+    for zone,actions in zones.items():
+        if tuple(spotlight) == tuple(L.TOUR_ZONES[zone]):
+            return next((b.bounds for b in buttons if b.action in actions),None)
+    return None
+
+
+def _render_full_camera(camera_frame,analysis,processor,output_size,*,mirror,mode,details,willy,speaking,
+                        silhouette,lang,overlay,sets,now,guidance):
+    """The camera fills the window (Marwane, 13 Dec): Willy in the bottom-left corner, the
+    guidance beside him, the count in the top-right corner and the session's buttons below it."""
+    width,height=output_size
+    logical=L.full_canvas_size(output_size)
+    W,H=logical
+    viewport=canvas_viewport(logical,width,height)
+    canvas=Image.new("RGB",(width,height),FULL_BG)
+    p=_Painter(canvas,viewport,lang)
+
+    video=camera_frame.copy()
+    if details and analysis.landmarks:
+        draw_skeleton(video,analysis.landmarks,processor.arm,None)
+    if mirror:
+        video=cv2.flip(video,1)
+    guide_text=silhouette_frame(video,analysis,mode,processor,mirror,_SILHOUETTE) if silhouette else None
+    x1,y1,x2,y2=p.box(full_video_rect(logical,video.shape))
+    vh,vw=video.shape[:2]
+    resized=cv2.resize(video,(max(1,x2-x1),max(1,y2-y1)),
+                       interpolation=cv2.INTER_AREA if x2-x1 < vw else cv2.INTER_CUBIC)
+    canvas.paste(Image.fromarray(cv2.cvtColor(resized,cv2.COLOR_BGR2RGB)),(x1,y1))
+    if guide_text is not None:
+        _silhouette_labels(p,guide_text,(L.FULL_MARGIN,L.FULL_MARGIN),(W/2,L.FULL_MARGIN))
+
+    # The count, in the top-right corner.
+    box=L.full_counter(W)
+    _shade(canvas,p,box)
+    count=str(processor.rules_engine.session.total_repetitions)
+    label="RÉPÉTITIONS"
+    if sets is not None:
+        count=f"{sets.reps_in_set}/{sets.reps_per_set}"
+        label=f"SÉRIE {sets.current_set}/{sets.sets}"
+    p.text((box.x0+20,box.y0+16),label,13,ON_PANEL_MUTED,True)
+    p.text((box.x0+18,box.y0+30),count,min(84,round(300/max(1,len(count))))/p.text_scale,ON_PANEL)
+    p.wrap((box.x0+20,box.y0+132),"Comptées au retour au repos",box.width-40,13,ON_PANEL_MUTED,max_lines=1)
+    if analysis.calibration_progress and mode == "running":
+        progress,_=analysis.calibration_progress
+    elif analysis.phase == ExercisePhase.HOLD and mode == "running":
+        hold=processor.config.timing.min_hold_time_sec
+        progress=min(1,analysis.hold_seconds/hold) if hold else 1
+    else:
+        progress=0
+    if progress:
+        p.rule(box.x0+20,box.y1-18,box.x1-20,box.y1-18,(92,97,102),3)
+        p.rule(box.x0+20,box.y1-18,box.x0+20+(box.width-40)*progress,box.y1-18,ON_PANEL,3)
+
+    # The guidance, at the bottom between Willy and the buttons; it grows upward.
+    title,body,status=patient_guidance(analysis,mode,processor,lang,sets,now,guidance)
+    room=L.full_message(W)
+    inner=room.width-44
+    ts=p.text_scale
+    title_lines=min(2,max(1,p.lines(title,inner,30)))
+    body_lines=min(3,p.lines(body,inner,18)) if body else 0
+    needed=18+13*1.4*ts+6+title_lines*30*1.4*ts+(8+body_lines*18*1.4*ts if body_lines else 0)+14
+    top=max(room.y0,room.y1-needed)
+    _shade(canvas,p,(room.x0,top,room.x1,room.y1))
+    p.text((room.x0+22,top+16),status,13,ON_PANEL_MUTED,True)
+    end=p.wrap((room.x0+22,top+16+13*1.4*ts+4),title,inner,30,ON_PANEL,max_lines=2)
+    if body_lines:
+        p.wrap((room.x0+22,end+6),body,inner,18,ON_PANEL_MUTED,max_lines=3)
+
+    # The session's buttons, stacked under the count's corner, on the right.
+    buttons=patient_buttons(mode=mode,arm=processor.arm,full_view=True,width=W)
+    for button in buttons:
+        _button(p,button)
+    ring=_full_spotlight(overlay,buttons)
+    if ring is not None:
+        ring_zone(p,ring)
+
+    # Willy, in the bottom-left corner, turned toward the picture; his bubble above the guidance.
+    willy_box=L.full_willy_box(W)
+    spotlight=None if ring is None else tuple(ring)
+    guide=_draw_willy(canvas,p,willy,analysis,mode,processor,mirror,speaking,willy_box,spotlight,toward="R")
+    if overlay is not None:
+        candidates=[(room.x0,top-12,"bottom-left")]
+        draw_bubble(canvas,p,overlay,candidates,willy_point(guide,"mouth",willy_box),width=min(380,room.width),
+                    size=19)
     return cv2.cvtColor(np.asarray(canvas),cv2.COLOR_RGB2BGR)

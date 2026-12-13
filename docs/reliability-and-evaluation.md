@@ -123,4 +123,5 @@ model for palms and fingers). Marwane removed both: they added nothing to the se
 start-up time and time on every frame, and their downloaded models had no known licence
 (blocker B4 in [licences.md](licences.md)). Assessment never used them, so measurements and
 counts are unchanged. Willy, drawn from pre-rendered sprites, still demonstrates the movement
-and moves with the patient. The removed code stays in the Git history and on Zakaria's branch.
+and moves with the patient, and the camera view can fill the screen (the "Plein écran" button).
+The removed code stays in the Git history and on Zakaria's branch.

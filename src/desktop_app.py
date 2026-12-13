@@ -21,7 +21,8 @@ import cv2
 
 from src.audio_feedback import AudioCoach
 from src.capture import VideoCaptureManager
-from src.dashboard import CANVAS_SIZE, render_dashboard
+from src.dashboard import CANVAS_SIZE, full_video_rect, render_dashboard
+from src.layout import full_canvas_size
 from src import accessibility
 from src.exercises import get_exercise, load_exercises
 from src.gesture import HandRaise
@@ -56,6 +57,7 @@ ESCAPE, ENTER, SPACE, NO_KEY = 27, 13, 32, 255
 PRIMARY_BY_MODE = {"ready": "start", "running": "pause", "paused": "resume", "finished": "restart"}
 SHORTCUTS = {ord('l'): "arm_left", ord('r'): "arm_right", ord('a'): "audio", ord('s'): "finish",
              ord('m'): "mirror", ord('h'): "help", ord('d'): "details", ord('g'): "silhouette",
+             ord('f'): "fullscreen", ord('v'): "fullscreen",
              ord('p'): "hurt"}
 
 
@@ -98,6 +100,13 @@ class Window:
 
     def show(self, image):
         cv2.imshow(self.name, image)
+
+    def set_fullscreen(self, on):
+        """The window covers the whole screen (the full-screen camera), or goes back to its size."""
+        try:
+            cv2.setWindowProperty(self.name, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN if on else cv2.WINDOW_NORMAL)
+        except cv2.error:
+            pass  # a window that cannot change keeps its size: the camera still fills it
 
     def read_key(self):
         return cv2.waitKey(1) & 0xFF
@@ -166,13 +175,15 @@ class ExerciseScreen(Screen):
                                 speaking=app.audio.mouth(), silhouette=app.silhouette_state(), willy=app.guide,
                                 lang=app.director.language, overlay=app.director.overlay,
                                 sets=app.sets, now=time.monotonic(), results=app.last_record is not None,
-                                guidance=app.pain_rest_guidance())
+                                guidance=app.pain_rest_guidance(), full_camera=c.full_camera, full_view=app.full_view)
 
     def action_at(self, app, point):
         c = app.controls
         return dashboard_action_at(*point, mode=c.mode, arm=app.processor.arm, audio_enabled=app.audio.enabled,
                                    details=c.details, help_visible=c.help_visible, silhouette=app.silhouette_state(),
-                                   language=app.director.language, results=app.last_record is not None)
+                                   language=app.director.language, results=app.last_record is not None,
+                                   full_camera=c.full_camera, full_view=app.full_view,
+                                   width=app.viewport.source_width if app.viewport is not None else None)
 
     def on_action(self, app, action):
         controls, audio = app.controls, app.audio
@@ -442,6 +453,8 @@ class App:
         self.frame = self.analysis = None
         self.fps = 0.
         self.viewport = None
+        self.full_view = False           # the full-screen camera is drawn (src.dashboard), this frame
+        self._window_full = False        # the window covers the screen
         self.quitting = False
         self._last_audio_status = None
         self.screens = {screen.name: screen for screen in (HomeScreen(), ExerciseScreen(), PinScreen(),
@@ -606,7 +619,7 @@ class App:
 
     # ----------------------------------------------------------------- lifecycle
     def run(self):
-        print("L/R bras | C calibration | A audio | S bilan | M miroir | G silhouette | Q quitter")
+        print("L/R bras | C calibration | A audio | S bilan | M miroir | G silhouette | F plein écran | Q quitter")
         print("Deux epaules pour commencer ; coude actif visible pour compter. Visage non requis par l'application.")
         try:
             try:
@@ -917,6 +930,7 @@ class App:
             director.update(Moment(time.monotonic(), controls.mode, analysis, self.processor, alignment, self.mirror,
                                    self.audio.enabled is not False))
         self.follow_tour_view()
+        self.follow_full_screen()
         if self.audio.status_message != self._last_audio_status:
             print(f"[AUDIO] {self.audio.status_message}")
             self._last_audio_status = self.audio.status_message
@@ -945,10 +959,27 @@ class App:
         if director.want_silhouette is not None and controls.silhouette != director.want_silhouette:
             controls.apply("silhouette")
 
+    def full_camera_shown(self):
+        """The full-screen camera is drawn when the patient chose it, on the session screen, outside
+        the tour, the help and the results (those need the normal screen)."""
+        c = self.controls
+        return bool(c.full_camera and self.modal is None and self.director is not None
+                    and self.director.screen == "dashboard" and not self.director.in_tour
+                    and c.mode != "finished" and not c.help_visible)
+
+    def follow_full_screen(self):
+        """The window covers the screen while the patient's full-screen choice is on, on the session screen."""
+        want = bool(self.controls.full_camera and self.director.screen == "dashboard")
+        setter = getattr(self.window, "set_fullscreen", None)
+        if want != self._window_full and setter is not None:
+            setter(want)
+        self._window_full = want
+
     def draw(self):
         output_size = self.window.output_size()
+        self.full_view = self.full_camera_shown()
         display = self.screen.draw(self, output_size)
-        self.viewport = canvas_viewport(CANVAS_SIZE, *output_size)
+        self.viewport = canvas_viewport(full_canvas_size(output_size) if self.full_view else CANVAS_SIZE, *output_size)
         if self.gesture.progress > 0:
             draw_ring(display, self.viewport, self.gesture_ring_point(), self.gesture.progress)
         return display
@@ -1019,13 +1050,16 @@ class App:
         wrist, frame = self.gesture.wrist, self.frame
         if wrist is not None and frame is not None and self.modal is None and self.director.screen == "dashboard":
             from src import layout
-            stage = layout.STAGE
+            canvas = (self.viewport.source_width, self.viewport.source_height) if self.viewport else CANVAS_SIZE
+            stage = full_video_rect(canvas, frame.shape) if self.full_view else layout.STAGE
             height, width = frame.shape[:2]
             scale = min(stage.width / width, stage.height / height)
             x0 = stage.x0 + (stage.width - width * scale) / 2
             y0 = stage.y0 + (stage.height - height * scale) / 2
             x = 1 - wrist[0] if self.mirror else wrist[0]
             return x0 + x * width * scale, y0 + wrist[1] * height * scale
+        if self.full_view and self.viewport is not None:  # left of the count's corner
+            return self.viewport.source_width - 330., 96.
         return 1180., 120.
 
     # ----------------------------------------------------------------- input
@@ -1053,6 +1087,9 @@ class App:
         director = self.director
         if key != NO_KEY and director.type_key(key):
             return True  # the patient is typing a first name
+        if key == ESCAPE and self.controls.full_camera and director.screen == "dashboard":
+            self.actions.append("fullscreen")  # Échap leaves the full screen first; a second one closes
+            return True
         if key in (ord('q'), ord('Q'), ESCAPE):
             return False
         if key in (ENTER, SPACE) and (director.screen == "home" or director.primary_action()):

@@ -29,8 +29,8 @@ def test_every_scenario_line_of_the_doc_is_in_the_script(script):
     expected |= {f"E5.{i:02d}" for i in range(1, 6)} | {f"E5.{i:02d}" for i in range(10, 21)}
     expected |= {f"E6.{i:02d}" for i in range(1, 9)} | {f"E7.{i:02d}" for i in range(1, 4)}
     # The 3D coach was removed on 13 Dec: its lines (choosing the coach, its two panels, the camera
-    # thumbnail, the button switching to it) went with it.
-    removed = {"S3.06", "S5.04", "S5.05", "S5.06", "S5.07"}
+    # thumbnail) went with it; S5.07 now presents the full-screen button instead of the view switch.
+    removed = {"S3.06", "S5.04", "S5.05", "S5.06"}
     expected -= removed
     assert expected <= set(script.ids()) and not removed & set(script.ids())
 
@@ -109,7 +109,8 @@ def _drawn_text(monkeypatch, **kwargs):
 @pytest.mark.parametrize("state", [
     {"mode": "ready"}, {"mode": "running"}, {"mode": "paused", "help_visible": True},
     {"mode": "finished", "details": True}, {"mode": "ready", "silhouette": True},
-    {"mode": "running", "details": True}])
+    {"mode": "running", "details": True}, {"mode": "running", "full_camera": True, "full_view": True},
+    {"mode": "ready", "full_camera": True}])
 def test_english_screen_has_no_french_left(monkeypatch, state):
     from src.i18n import EN
     drawn = _drawn_text(monkeypatch, **state)

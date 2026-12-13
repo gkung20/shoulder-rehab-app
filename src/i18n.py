@@ -186,11 +186,14 @@ EN = {
     "Suivez Willy et le texte : lever, maintenir, redescendre.": "Follow Willy and the text: raise, hold, lower.",
     "Faites une pause quand vous en avez besoin. Arrêtez en cas de douleur.":
         "Take a break whenever you need one. Stop if you feel pain.",
+    "« Plein écran » (touche F) agrandit la caméra ; Échap pour revenir.":
+        "“Full screen” (F key) enlarges the camera; Esc to come back.",
     # Buttons
     "Bras droit": "Right arm", "Bras gauche": "Left arm",
     "Son activé": "Sound on", "Son coupé": "Sound off", "Commencer": "Start", "Faire une pause": "Pause",
     "Reprendre": "Resume", "Nouvelle séance": "New session", "Terminer": "Finish", "Mon bilan": "My results",
     "Masquer les mesures": "Hide measurements",
+    "Plein écran": "Full screen", "Écran normal": "Exit full screen",
     "Mesures": "Measurements", "Fermer l’aide": "Close help", "Aide": "Help", "Fermer": "Close",
     "Masquer la silhouette": "Hide silhouette", "Revoir la visite": "Replay the tour",
     # Silhouette
