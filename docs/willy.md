@@ -2,8 +2,8 @@
 
 Willy est la mascotte qui accompagne le patient. Il est **toujours visible** à
 droite de l’écran, à côté du compteur de répétitions : avant la séance, pendant
-la calibration, en pause, au bilan, dans la vue avatars comme dans la vue caméra,
-avec `--no-avatars` et dans la page Streamlit (barre latérale + tableau de bord).
+la calibration, en pause, au bilan, et dans la page Streamlit (barre latérale +
+tableau de bord).
 
 ## Ce qu’il fait
 

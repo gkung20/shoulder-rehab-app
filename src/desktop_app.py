@@ -20,13 +20,11 @@ from contextlib import ExitStack
 import cv2
 
 from src.audio_feedback import AudioCoach
-from src.avatar_stage import AvatarStage
 from src.capture import VideoCaptureManager
 from src.dashboard import CANVAS_SIZE, render_dashboard
 from src import accessibility
 from src.exercises import get_exercise, load_exercises
 from src.gesture import HandRaise
-from src.hand_detector import HandDetector, MODEL_PATH as HAND_MODEL_PATH
 from src.home_screen import render_home
 from src.patient_controls import PatientControls, dashboard_action_at
 from src import physio_settings as physio
@@ -51,13 +49,13 @@ from src.willy_lines import shared_script
 from src.willy_tour import Moment, TOUR_ACTIONS, WillyDirector
 from src.window_viewport import canvas_viewport, enable_high_dpi, native_window_size
 
-__all__ = ["App", "Window", "show_startup_error", "window_size", "HAND_MODEL_PATH"]
+__all__ = ["App", "Window", "show_startup_error", "window_size"]
 
 WINDOW_NAME = "Mouvement - Coach epaule"
 ESCAPE, ENTER, SPACE, NO_KEY = 27, 13, 32, 255
 PRIMARY_BY_MODE = {"ready": "start", "running": "pause", "paused": "resume", "finished": "restart"}
 SHORTCUTS = {ord('l'): "arm_left", ord('r'): "arm_right", ord('a'): "audio", ord('s'): "finish",
-             ord('m'): "mirror", ord('h'): "help", ord('d'): "details", ord('v'): "avatars", ord('g'): "silhouette",
+             ord('m'): "mirror", ord('h'): "help", ord('d'): "details", ord('g'): "silhouette",
              ord('p'): "hurt"}
 
 
@@ -156,7 +154,7 @@ class HomeScreen(Screen):
 
 
 class ExerciseScreen(Screen):
-    """The session screen: camera or avatars, guidance, counter and the patient buttons."""
+    """The session screen: camera, guidance, counter and the patient buttons."""
 
     name = "dashboard"
 
@@ -165,7 +163,6 @@ class ExerciseScreen(Screen):
         return render_dashboard(app.frame, app.analysis, app.processor, app.fps, app.mirror,
                                 app.audio.enabled, app.audio.status_message, mode=c.mode, details=c.details,
                                 help_visible=c.help_visible, output_size=output_size,
-                                avatar_stage=app.avatar_stage, avatars=c.avatars, avatar_gender=c.avatar_gender,
                                 speaking=app.audio.mouth(), silhouette=app.silhouette_state(), willy=app.guide,
                                 lang=app.director.language, overlay=app.director.overlay,
                                 sets=app.sets, now=time.monotonic(), results=app.last_record is not None,
@@ -174,8 +171,7 @@ class ExerciseScreen(Screen):
     def action_at(self, app, point):
         c = app.controls
         return dashboard_action_at(*point, mode=c.mode, arm=app.processor.arm, audio_enabled=app.audio.enabled,
-                                   details=c.details, help_visible=c.help_visible, avatars=c.avatars,
-                                   avatar_gender=c.avatar_gender, silhouette=app.silhouette_state(),
+                                   details=c.details, help_visible=c.help_visible, silhouette=app.silhouette_state(),
                                    language=app.director.language, results=app.last_record is not None)
 
     def on_action(self, app, action):
@@ -228,10 +224,6 @@ class ExerciseScreen(Screen):
             audio.toggle()
             app.profile.audio_enabled = audio.enabled is not False
             app.profile.save()
-        elif action == "avatars" and controls.avatars:
-            app.ensure_avatar_stage()
-        elif action in ("avatar_male", "avatar_female") and app.avatar_stage is not None:
-            app.avatar_stage.set_user_gender(controls.avatar_gender)
         elif action == "mirror":
             app.mirror = not app.mirror
         app.director.notify(action)
@@ -442,11 +434,10 @@ class App:
         self.plan = profile.current_plan(self.exercise.apply(config), self.exercise.id)
         self.processor = SessionProcessor(config, self.plan.arm or profile.arm or "right",
                                           exercise=self.exercise, plan=self.plan)
-        self.controls = PatientControls(avatars=not args.no_avatars, avatar_gender=profile.avatar_gender or "male")
+        self.controls = PatientControls()
         self.mirror = True
         self.actions = deque()
         self.now_sec = 0.
-        self.avatar_stage = self.hand_detector = None
         self.capture = self.detector = self.audio = self.director = self.guide = None
         self.frame = self.analysis = None
         self.fps = 0.
@@ -615,7 +606,7 @@ class App:
 
     # ----------------------------------------------------------------- lifecycle
     def run(self):
-        print("L/R bras | C calibration | A audio | S bilan | M miroir | V avatars/camera | G silhouette | Q quitter")
+        print("L/R bras | C calibration | A audio | S bilan | M miroir | G silhouette | Q quitter")
         print("Deux epaules pour commencer ; coude actif visible pour compter. Visage non requis par l'application.")
         try:
             try:
@@ -691,8 +682,8 @@ class App:
 
     def start(self):
         """Open the window at once with Willy ("Je me prépare…"), then load the camera, the pose
-        model, the voices and the 3D stage, refreshing the window between steps. Loading stays
-        on the main thread: Panda3D, the OpenCV window and the Windows library order need it."""
+        model and the voices, refreshing the window between steps (on the main thread, like the
+        OpenCV window)."""
         started = perf_counter()
         enable_high_dpi()
         args, config = self.args, self.config
@@ -700,19 +691,6 @@ class App:
         self.window.open(window_size(), self.on_mouse)
         self.show_loading("")
         self.timings["first_window"] = perf_counter() - started
-        # AvatarStage preloads the voice runtime, then initializes graphics before
-        # the audio worker starts. Windows native library order matters here.
-        if not args.no_avatars:
-            self.show_loading("Préparation des avatars 3D…")
-            self.avatar_stage = AvatarStage()
-        # The hand model only adds palms and fingers to the avatars and costs time on every frame,
-        # so it is off unless asked for (performance.hand_model: true, or --hands).
-        wants_hands = not args.no_hands and (config.performance.hand_model or getattr(args, "hands", False))
-        if wants_hands and HAND_MODEL_PATH.exists():
-            self.hand_detector = HandDetector()
-            print("[MAINS] Suivi detaille des paumes et doigts actif.")
-        elif wants_hands:
-            print("[MAINS] Modele optionnel absent : python models/download_models.py hand_landmarker.task")
         self.show_loading("Démarrage de la caméra…")
         c = config.camera
         index = c.index if args.camera is not None or self.profile.camera_index is None else self.profile.camera_index
@@ -729,7 +707,7 @@ class App:
         self.apply_silhouette_body()
         print(self.capture.status_message)
         self.processor.model_info = self.detector.model_info.copy()
-        self.director = WillyDirector(self.profile, self.audio, self.guide, has_avatars=not args.no_avatars)
+        self.director = WillyDirector(self.profile, self.audio, self.guide)
         self.director.results_available = bool(session_store.session_files())
         self.director.weekly_goal = self.plan.sessions_per_week  # the week's dots and badge (Phase 10.3)
         if args.skip_home:
@@ -818,10 +796,6 @@ class App:
         self._devices.close()  # audio, camera
         if self.director is not None:
             self.director.session_recorded(self.processor.rules_engine.session)
-        if self.hand_detector is not None:
-            self.hand_detector.close()
-        if self.avatar_stage is not None:
-            self.avatar_stage.close()
         self.processor.finish()
         self.window.close()
 
@@ -950,8 +924,6 @@ class App:
     def after_analysis(self, analysis, frame, timestamp_ms, landmarks):
         """Everything that follows a newly analysed frame during a session."""
         director = self.director
-        if self.hand_detector is not None:
-            analysis.hands = self.hand_detector.detect(frame, timestamp_ms, landmarks)
         if self.processor.calibrations_done != self._calibrations_seen:
             self._calibrations_seen = self.processor.calibrations_done
             self.remember_resting_angle()
@@ -970,10 +942,6 @@ class App:
     def follow_tour_view(self):
         """The tour shows the view it is talking about."""
         director, controls = self.director, self.controls
-        if director.want_avatars is not None and controls.avatars != director.want_avatars:
-            controls.apply("avatars")
-            if controls.avatars:
-                self.ensure_avatar_stage()
         if director.want_silhouette is not None and controls.silhouette != director.want_silhouette:
             controls.apply("silhouette")
 
@@ -1049,8 +1017,7 @@ class App:
     def gesture_ring_point(self):
         """Around the free wrist in the camera view; otherwise in the top-right corner."""
         wrist, frame = self.gesture.wrist, self.frame
-        if (wrist is not None and frame is not None and self.modal is None and self.director.screen == "dashboard"
-                and not self.controls.avatars):
+        if wrist is not None and frame is not None and self.modal is None and self.director.screen == "dashboard":
             from src import layout
             stage = layout.STAGE
             height, width = frame.shape[:2]
@@ -1301,8 +1268,3 @@ class App:
         arm = self.processor.arm if self.processor.arm in ("left", "right") else self.plan.arm or self.profile.arm or "right"
         self.processor = SessionProcessor(self.config, arm, exercise=self.exercise, plan=self.plan)
         self.processor.model_info = self.detector.model_info.copy()
-
-    def ensure_avatar_stage(self):
-        if self.avatar_stage is None:
-            self.avatar_stage = AvatarStage()
-            self.avatar_stage.set_user_gender(self.controls.avatar_gender)

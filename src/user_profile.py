@@ -150,7 +150,6 @@ class Profile:
     tour_done: bool = False         # set after the first guided movements, or when the tour is skipped
     name: str = ""                  # optional first name, only used by Willy's lines
     arm: str | None = None          # "right" or "left"
-    avatar_gender: str | None = None
     audio_enabled: bool = True
     seen: list = field(default_factory=list)          # once-only lines already played (Scenario 8)
     session_days: list = field(default_factory=list)  # ISO dates with at least one movement, oldest first
@@ -191,7 +190,6 @@ class Profile:
                     setattr(profile, key, value)
         profile.language = profile.language if profile.language in ("en", "fr") else None
         profile.arm = profile.arm if profile.arm in ("right", "left") else None
-        profile.avatar_gender = profile.avatar_gender if profile.avatar_gender in ("male", "female") else None
         profile.name = str(profile.name or "")[:24]
         profile.seen = [str(x) for x in profile.seen] if isinstance(profile.seen, list) else []
         days = profile.session_days if isinstance(profile.session_days, list) else []

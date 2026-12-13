@@ -27,7 +27,7 @@ def test_cached_and_fresh_dashboards_are_identical(frozen):
     guide = WillyGuide()
     states = itertools.product(("ready", "running", "paused", "finished"), (False, True), (False, True), ("fr", "en"))
     for mode, help_visible, silhouette, lang in states:
-        kwargs = dict(mode=mode, help_visible=help_visible, silhouette=silhouette, lang=lang, avatars=False,
+        kwargs = dict(mode=mode, help_visible=help_visible, silhouette=silhouette, lang=lang,
                       willy=guide, output_size=(1600, 1000))
         cached = render_dashboard(camera, analysis, processor, **kwargs)
         again = render_dashboard(camera, analysis, processor, **kwargs)  # from the cache this time

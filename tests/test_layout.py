@@ -20,13 +20,11 @@ def test_every_rectangle_fits_the_canvas():
 def test_tour_zones_come_from_the_layout_and_contain_their_buttons():
     assert ZONES == L.TOUR_ZONES
     groups = {
-        "avatar_buttons": ("avatar_male", "avatar_female"),
         "arm_buttons": ("arm_right", "arm_left"),
         "sound_button": ("audio",),
-        "top_bar": ("avatar_male", "avatar_female", "arm_right", "arm_left", "audio"),
+        "top_bar": ("arm_right", "arm_left", "audio"),
         "main_button": ("pause",),
         "finish_button": ("finish",),
-        "view_button": ("avatars",),
         "details_button": ("hurt",),  # during a session; "Mesures" there before and after
         "help_button": ("help",),
         "close_button": ("quit",),
@@ -38,16 +36,15 @@ def test_tour_zones_come_from_the_layout_and_contain_their_buttons():
     ready = {b.action: b.bounds for b in patient_buttons(mode="ready")}
     assert L.Rect(*ZONES["details_button"]).encloses(ready["details"])
     for silhouette in (False, True):
-        toggle = {b.action: b.bounds for b in patient_buttons(avatars=False, silhouette=silhouette)}["silhouette"]
+        toggle = {b.action: b.bounds for b in patient_buttons(silhouette=silhouette)}["silhouette"]
         assert L.Rect(*ZONES["silhouette_button"]).encloses(toggle)
 
 
 def test_clickable_buttons_never_overlap_on_any_screen_state():
-    states = itertools.product(("ready", "running", "paused", "finished"), (False, True), (False, True),
-                               (False, True), ("fr", "en"))
-    for mode, help_visible, avatars, silhouette, language in states:
-        buttons = patient_buttons(mode=mode, help_visible=help_visible, avatars=avatars,
-                                  silhouette=silhouette, language=language)
+    states = itertools.product(("ready", "running", "paused", "finished"), (False, True), (False, True, None),
+                               ("fr", "en"))
+    for mode, help_visible, silhouette, language in states:
+        buttons = patient_buttons(mode=mode, help_visible=help_visible, silhouette=silhouette, language=language)
         for a, b in itertools.combinations(buttons, 2):
             assert not L.Rect(*a.bounds).overlaps(b.bounds), (mode, a.action, b.action)
 

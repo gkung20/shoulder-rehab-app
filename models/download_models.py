@@ -1,6 +1,6 @@
 """Download everything the app needs once, then it runs 100% offline.
 
-    python models/download_models.py            # pose model + hand model + Willy's two voices
+    python models/download_models.py            # the pose models + Willy's two voices
     python models/download_models.py voice      # only Willy's French voice (Piper "tom")
     python models/download_models.py voice-en   # only Willy's English voice (Piper "ryan")
     python models/download_models.py pose_landmarker_lite.task
@@ -13,7 +13,6 @@ import sys
 import urllib.request
 
 MODELS = {
-    "hand_landmarker.task": "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
     "pose_landmarker_lite.task": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
     "pose_landmarker_full.task": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
     "pose_landmarker_heavy.task": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task",
@@ -69,8 +68,7 @@ def download_voice(name: str = WILLY_VOICE) -> Path:
 
 if __name__ == "__main__":
     # lite: the faster model the app switches to on a slow PC (Phase 6.4)
-    targets = sys.argv[1:] or ["pose_landmarker_full.task", "pose_landmarker_lite.task", "hand_landmarker.task",
-                               "voice", "voice-en"]
+    targets = sys.argv[1:] or ["pose_landmarker_full.task", "pose_landmarker_lite.task", "voice", "voice-en"]
     for target in targets:
         if target == "voice":
             download_voice()

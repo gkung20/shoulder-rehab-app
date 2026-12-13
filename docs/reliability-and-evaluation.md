@@ -1,4 +1,4 @@
-# Reliability, evaluation and the avatar prototype
+# Reliability and evaluation
 
 ## What the program actually knows
 
@@ -115,59 +115,12 @@ made. The angle and repetition-count study, with independent goniometer readings
 observer counts, is prepared in [validation-protocol.md](validation-protocol.md)
 (`record_clip.py angles`, `evaluate_dataset.py angles`).
 
-## Avatar integration — native prototype
+## The 3D avatars (removed on 13 December 2026)
 
-`FrameAnalysis` separates observations and coaching from rendering. The native
-OpenCV application now embeds an offscreen Panda3D scene next to the existing
-French guidance, voice and repetition counter. Local textured GLBs provide the
-doctor and male/female user characters; original procedural mannequins remain
-available when those files are absent. See [asset setup](avatar-assets.md).
-
-Implemented behavior:
-
-1. The coach demonstrates a slow raise / hold / lower cycle before starting.
-   During active movement it follows exercise phases, measured arm-angle pace,
-   and the configured target and hold duration, keeping an ideal straight elbow.
-   Calibration and lost tracking return it to rest. Pausing
-   freezes its animation. This is a visual example, not a clinical prescription.
-2. `src/avatar_motion.py` maps visible image shoulders, elbows and wrists onto
-   the user mannequin, correcting image aspect ratio. Display-only One Euro
-   angle filters, teleport rejection, angular speed limits and fixed hinge frames
-   stabilize the movement; the rendered arms are mirrored with sides exchanged.
-   Assessment retains the original anatomical side and original observations.
-   A missing hand lowers that arm to a complete resting pose instead of hiding
-   geometry. A separate render-only pose retains continuity while the observation
-   remains missing. Partial/rest labels distinguish this fallback from tracking.
-   No face or hip is required.
-   Arm depth optionally uses confidence-gated shoulder-relative world-landmark
-   estimates. Forward angles are smoothed and bounded, with gradual torso-front
-   clearance for crossing hands. This is approximate monocular visualization,
-   not recovered full-body motion or reliable physical depth. Clavicles accompany elevation and the upper
-   chest follows the filtered shoulder-line tilt. Belly, pelvis and legs remain
-   fixed, with a blend into the chest. Cosmetic breathing, a tiny chest sway and
-   head turns up to 3 degrees add life without requiring face tracking. These
-   animations pause with the session and never become measured movement.
-3. Avatar joints and animation are never passed back to assessment. Original
-   detector observations continue to drive the existing repetition processor.
-   The demo cannot create a repetition or a successful result.
-   Optional Hand Landmarker observations supply local palm orientation and finger
-   bends, with body-wrist matching before mirroring. They may confirm a wrist in
-   the render copy only. They never modify assessment or establish global arm
-   depth. User meshes have only three independent finger chains, limiting fidelity.
-4. Existing French text and conservative audio use the original coaching events.
-   A camera thumbnail helps positioning; a rectangular button switches to the full
-   camera view without resetting tracking. `--no-avatars` avoids loading Panda3D
-   when the graphics driver is unsuitable. Streamlit retains its camera view.
-
-Panda3D renders the scene. The supplied GLBs use bind-space skinning to avoid
-the deformation caused by their redundant FBX scene transforms. Original asset
-files are not modified. A gender selector changes only appearance. Future work
-includes depth validation, observed torso motion and personalized pacing.
-A camera cannot
-establish unobserved movement; hidden joints must remain explicitly unavailable.
-
-Validation includes synthetic retargeting, missing-joint, face-independent,
-pause, phase and aspect-ratio tests, plus a local Windows offscreen-render check
-at multiple sizes. These checks verify software behavior, not tracking accuracy
-across body shapes, lighting conditions or clinical populations. Live webcam
-usability and synchronization still need evaluation with real users.
+Earlier versions showed, next to the guidance, a 3D doctor demonstrating the movement and a
+3D figure copying the patient (an offscreen Panda3D scene, with an optional MediaPipe hand
+model for palms and fingers). Marwane removed both: they added nothing to the session, cost
+start-up time and time on every frame, and their downloaded models had no known licence
+(blocker B4 in [licences.md](licences.md)). Assessment never used them, so measurements and
+counts are unchanged. Willy, drawn from pre-rendered sprites, still demonstrates the movement
+and moves with the patient. The removed code stays in the Git history and on Zakaria's branch.

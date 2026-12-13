@@ -22,13 +22,11 @@ from src.willy_overlay import Overlay, TourButton
 # Dashboard zones (logical 1280 x 840 coordinates) that the tour lights up.
 ZONES = dict(L.TOUR_ZONES)  # spotlight rectangles, from src.layout
 
-SCREEN_TOUR = (("S5.01", None), ("S5.02", "top_bar"), ("S5.03", "arm_buttons"), ("S5.04", "coach_panel"),
-               ("S5.05", "patient_panel"), ("S5.06", "camera_thumbnail"), ("S5.07", "view_button"),
+SCREEN_TOUR = (("S5.01", None), ("S5.02", "top_bar"), ("S5.03", "arm_buttons"),
                ("S5.08", "guidance"), ("S5.09", "counter"), ("S5.10", "progress"), ("S5.11", "steps"),
                ("S5.12", "result_line"), ("S5.13", "main_button"), ("S5.14", "finish_button"),
                ("S5.15", "details_button"), ("S5.16", "help_button"), ("S5.17", "close_button"),
                ("S5.18", "willy"), ("S5.19", None))
-AVATAR_ONLY = ("S5.04", "S5.05", "S5.06")
 
 # The silhouette's placement advice -> Scenario 4 line and option.
 PLACEMENT_LINES = {
@@ -123,12 +121,11 @@ def _demo_curve(t, hold=1.):
 
 
 class WillyDirector:
-    def __init__(self, profile, audio, guide=None, script=None, has_avatars=True, clock=time.monotonic):
+    def __init__(self, profile, audio, guide=None, script=None, clock=time.monotonic):
         self.profile = profile
         self.audio = audio
         self.guide = guide
         self.script = script or shared_script()
-        self.has_avatars = has_avatars
         self.clock = clock
         self.language = profile.language or "fr"
         self.screen = "home"
@@ -137,8 +134,7 @@ class WillyDirector:
         self.name_buffer = ""
         self.typing = False
         self.wants_tracking = False      # Scenario 4: the app runs the pose model for placement only
-        self.want_avatars = None         # True/False: the view the tour needs; None: the patient's choice
-        self.want_silhouette = None
+        self.want_silhouette = None      # True/False: the view the tour needs; None: the patient's choice
         self.allowed = None              # session actions allowed during a tour step (None: all)
         self.coaching = False            # Scenario 7: the tour speaks the first movements itself
         self.in_tour = False
@@ -242,9 +238,6 @@ class WillyDirector:
             self._sound_toggled()
         if action in ("arm_left", "arm_right"):
             self.profile.arm = "left" if action == "arm_left" else "right"
-            self.profile.save()
-        if action in ("avatar_male", "avatar_female"):
-            self.profile.avatar_gender = action.removeprefix("avatar_")
             self.profile.save()
         if isinstance(self._wait, (_Choice, _Frame)):
             self._pressed = action
@@ -403,7 +396,7 @@ class WillyDirector:
     def _first_use(self, replay):
         self.in_tour = True
         self.screen = "home"
-        self.want_avatars = self.want_silhouette = None
+        self.want_silhouette = None
         self.tour_progress = None        # no dots until the tour itself starts (and none left from a replay)
         skipped = express = False
         if self.profile.language is None:
@@ -522,7 +515,7 @@ class WillyDirector:
         """Which arm? (Scenario 3, also in the express tour; not for a both-arm exercise)"""
         if self._both_arms():
             return
-        self.want_avatars, self.want_silhouette = (True if self.has_avatars else None), False
+        self.want_silhouette = False
         self.allowed = ("arm_left", "arm_right")
         self.say("S3.04", spotlight="arm_buttons", buttons=self._next())
         yield _Choice(("arm_left", "arm_right", "next"))
@@ -533,7 +526,7 @@ class WillyDirector:
 
     def _profile_setup(self):
         self.allowed = ()
-        self.want_avatars, self.want_silhouette = (True if self.has_avatars else None), False
+        self.want_silhouette = False
         self.say("S3.01")
         yield _Speech()
         self.name_buffer = self.profile.name
@@ -548,9 +541,6 @@ class WillyDirector:
         self.say("S3.03", name=name)
         yield _Speech()
         yield from self._arm_step()
-        self.allowed = ("avatar_male", "avatar_female")
-        self.say("S3.06", spotlight="avatar_buttons", buttons=self._next())
-        yield _Choice(("avatar_male", "avatar_female", "next"))
         self.allowed = ()
         self.say("S3.07", buttons=self._next())
         yield _Choice(("next",))
@@ -576,7 +566,7 @@ class WillyDirector:
         # Side-on (arm forward) there is no silhouette: Willy checks the side he sees instead (S4.12).
         side = self._side_view()
         self.allowed = () if side else ("silhouette",)
-        self.want_avatars, self.want_silhouette = False, not side
+        self.want_silhouette = not side
         for line_id in ("S4.01", "S4.02", "S4.03"):
             self.say(line_id)
             yield _Speech()
@@ -619,8 +609,8 @@ class WillyDirector:
     def _screen_tour(self):
         """Each zone of the screen in turn; "Back" shows the previous one again."""
         self.allowed = ()
-        self.want_avatars, self.want_silhouette = (True if self.has_avatars else None), False
-        steps = [(line_id, zone) for line_id, zone in SCREEN_TOUR if self.has_avatars or line_id not in AVATAR_ONLY]
+        self.want_silhouette = False
+        steps = list(SCREEN_TOUR)
         index = 0
         while index < len(steps):
             line_id, zone = steps[index]
@@ -641,7 +631,7 @@ class WillyDirector:
             yield from self._demo_steps()
             self.say("S6.13")
             yield _Speech()
-            self.say("S6.14", spotlight="coach_panel" if self.has_avatars else None)
+            self.say("S6.14")
             yield _Speech()
             self.say("S6.15", buttons=[TourButton("watch_again", ui("watch_again", self.language)),
                                        TourButton("next", ui("next", self.language), True)])
@@ -683,7 +673,7 @@ class WillyDirector:
 
     # ------------------------------------------------------------------ Scenario 7: first movements
     def _first_session(self):
-        self.want_avatars = self.want_silhouette = None
+        self.want_silhouette = None
         self.allowed = ("start",)
         self.say("S7.01", spotlight="main_button")
         yield _Choice(("start",))
@@ -799,7 +789,7 @@ class WillyDirector:
     def _finish_tour(self):
         self.in_tour = False
         self.allowed = None
-        self.want_avatars = self.want_silhouette = None
+        self.want_silhouette = None
         self.wants_tracking = False
         if not self.profile.tour_done:
             self.profile.tour_done = True

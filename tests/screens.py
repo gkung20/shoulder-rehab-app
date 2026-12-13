@@ -75,7 +75,7 @@ def screen_makers(language="fr", guide=None):
     def dashboard(mode, analysis=None, **kwargs):
         analysis = analysis or FrameAnalysis(1., metrics={"abduction": 64.}, status="SUIVI ACTIF", phase=ExercisePhase.RISING)
         return lambda: render_dashboard(camera, analysis, processor, mode=mode, output_size=SIZE, lang=language,
-                                        willy=guide, avatars=False, cache=False, **kwargs)
+                                        willy=guide, cache=False, **kwargs)
 
     for mode in ("ready", "running", "paused", "finished"):
         makers.append((f"dashboard_{mode}", dashboard(mode)))

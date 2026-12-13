@@ -78,23 +78,23 @@ def test_guide_follows_the_demo_cycle_and_freezes_in_pause():
     assert guide.elapsed == 0.
 
 
-def test_button_only_in_camera_view_and_toggles():
-    controls = PatientControls(avatars=False)
-    state = dict(mode="ready", avatars=False, silhouette=False)
+def test_button_in_the_camera_view_and_toggles():
+    controls = PatientControls()
+    state = dict(mode="ready", silhouette=False)
     button = next(b for b in patient_buttons(**state) if b.action == "silhouette")
     x, y = (button.bounds[0] + button.bounds[2]) // 2, (button.bounds[1] + button.bounds[3]) // 2
     assert dashboard_action_at(x, y, **state) == "silhouette"
     assert controls.apply("silhouette") and controls.silhouette
-    assert not any(b.action == "silhouette" for b in patient_buttons(mode="ready", avatars=True))
-    assert not any(b.action == "silhouette" for b in patient_buttons(mode="ready", avatars=False, help_visible=True))
+    assert not any(b.action == "silhouette" for b in patient_buttons(mode="ready", silhouette=None))  # side-on
+    assert not any(b.action == "silhouette" for b in patient_buttons(mode="ready", help_visible=True))
 
 
 @pytest.mark.parametrize("mode", ["ready", "running", "paused"])
 def test_dashboard_draws_silhouette_over_camera(mode):
     processor = SessionProcessor(ExerciseConfig.from_yaml())
     camera = np.full((720, 1280, 3), 40, np.uint8)
-    plain = render_dashboard(camera, FrameAnalysis(0.), processor, mode=mode, avatars=False)
-    guided = render_dashboard(camera, FrameAnalysis(0.), processor, mode=mode, avatars=False, silhouette=True)
+    plain = render_dashboard(camera, FrameAnalysis(0.), processor, mode=mode)
+    guided = render_dashboard(camera, FrameAnalysis(0.), processor, mode=mode, silhouette=True)
     video = (slice(200, 560), slice(250, 640))
     assert np.abs(guided[video].astype(int) - plain[video].astype(int)).sum(axis=2).mean() > 10
 
@@ -138,3 +138,15 @@ def test_alignment_follows_the_shifted_silhouette_and_keeps_the_hips_in_view():
     assert patient_alignment(_landmarks(w, h, shift=.5, side="R"), w, h, side="R")[1] == "Décalez-vous vers la gauche"
     # 1.2x the ideal size would put the hips near the bottom edge: step back
     assert patient_alignment(_landmarks(w, h, scale=1.2), w, h)[1] == "Reculez un peu"
+
+
+def test_the_demonstration_cycle_rests_raises_holds_and_lowers():
+    from src.silhouette import demonstration_angle
+    assert demonstration_angle(0., 80, 1) == 0. and demonstration_angle(1.4, 80, 1) == 0.  # 1.5 s at rest
+    rising = [demonstration_angle(t / 10, 80, 1) for t in range(15, 41)]
+    assert rising == sorted(rising) and rising[-1] == pytest.approx(80)  # a smooth 2.5 s raise
+    assert demonstration_angle(4.2, 80, 1) == 80  # the hold
+    lowering = [demonstration_angle(t / 10, 80, 1) for t in range(50, 76)]
+    assert lowering == sorted(lowering, reverse=True) and lowering[-1] == pytest.approx(0, abs=1e-9)
+    assert demonstration_angle(7.5, 80, 1) == 0.  # 1.5 + 2.5 + 1 + 2.5: the cycle starts again
+    assert demonstration_angle(4.4, 80, .1) == pytest.approx(80)  # the hold lasts at least half a second

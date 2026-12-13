@@ -1,7 +1,5 @@
 """Phase 10.1: the third exercise, one arm raised forward (shoulder flexion), the camera beside the patient."""
 from dataclasses import replace
-from types import SimpleNamespace
-from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -237,40 +235,6 @@ def test_willy_faces_the_patient_to_cheer():
     assert not pose.side
 
 
-def test_the_coach_raises_the_arm_forward_and_the_figures_turn():
-    from src.avatar_motion import AvatarMotion, arm_pose, demonstration, plane_angle
-    from src.avatar_stage import AvatarStage
-    from src.session_processor import FrameAnalysis
-    from src.state_machine import ExercisePhase
-    shoulder, elbow, wrist = arm_pose(90., "right", "sagittal")["right"]
-    assert elbow - shoulder == pytest.approx([0, -.45, 0], abs=1e-9)  # in front of the figure (-Y)
-    assert plane_angle((shoulder, elbow, wrist), "right", "sagittal") == pytest.approx(90)
-    raised = demonstration(4.2, "right", 80, 1, "sagittal")["right"]
-    assert plane_angle(raised, "right", "sagittal") == pytest.approx(80)
-    motion = AvatarMotion()
-    analysis = FrameAnalysis(0, metrics={"abduction": 60.}, status="SUIVI ACTIF")
-    analysis.phase = ExercisePhase.HOLD
-    for t in range(40):
-        analysis.timestamp_sec = t / 30
-        coach, user = motion.update(analysis, "running", 640, 480, "right", 80, 1, .6, plane="sagittal")
-    assert plane_angle(coach["left"], "left", "sagittal") == pytest.approx(80, abs=1)  # mirrored: the left figure arm
-    assert set(user) == {"left"} and plane_angle(user["left"], "left", "sagittal") == pytest.approx(60, abs=1)
-    assert motion.resting_sides == {"right"}
-    lost = FrameAnalysis(2., metrics={"abduction": None}, status="POSITION A AJUSTER")
-    _, user = motion.update(lost, "running", 640, 480, "right", 80, 1, .6, plane="sagittal")
-    assert user == {}
-    # The stage turns both figures a quarter, the working arm toward the viewer, and back.
-    stage = AvatarStage.__new__(AvatarStage)
-    stage.characters = {"doctor": SimpleNamespace(root=Mock()), "male": SimpleNamespace(root=Mock())}
-    stage.heading = 0.
-    stage.turn(flexion_processor("right"))
-    assert stage.heading == -90. and all(c.root.setH.call_args.args == (-90.,) for c in stage.characters.values())
-    stage.turn(flexion_processor("left"))
-    assert stage.heading == 90.
-    stage.turn(SessionProcessor(config(), "right"))
-    assert stage.heading == 0.
-
-
 def test_lines_speak_of_the_arm_forward():
     script = WillyScript()
     script.variant = "forward"
@@ -302,37 +266,10 @@ def test_the_guidance_speaks_of_the_arm_forward_and_of_turning():
     assert patient_guidance(facing, "running", one_arm)[0] == "Ajustez le cadrage"
 
 
-@pytest.mark.parametrize("language, label, note", [
-    ("fr", "De profil · angle mesuré", "De profil : l'autre bras n'est pas suivi"),
-    ("en", "Side-on · measured angle", "Side-on: the other arm is not tracked")])
-def test_the_3d_panel_says_the_figure_shows_the_measured_angle(monkeypatch, language, label, note):
-    from src import dashboard
-    from src.session_processor import FrameAnalysis
-    drawn = []
-    original = dashboard._Painter.put
-
-    def put(self, point, text, font, color):
-        drawn.append(text)
-        return original(self, point, text, font, color)
-
-    monkeypatch.setattr(dashboard._Painter, "put", put)
-    stage = SimpleNamespace(resting_sides={"right"}, detailed_hands=0,
-                            render=lambda analysis, processor, mode, source, output:
-                            (np.full((output[1], output[0], 3), 240, np.uint8), True))
-    camera = np.zeros((HEIGHT, WIDTH, 3), np.uint8)
-    dashboard.render_dashboard(camera, FrameAnalysis(1.), flexion_processor(), avatar_stage=stage, lang=language,
-                               silhouette=None, cache=False)
-    assert label in drawn and note in drawn
-    drawn.clear()
-    dashboard.render_dashboard(camera, FrameAnalysis(1.), SessionProcessor(config(), "right"), avatar_stage=stage,
-                               lang=language, cache=False)
-    assert label not in drawn and note not in drawn
-
-
 def test_the_screen_has_no_silhouette_side_on():
     from src.patient_controls import patient_buttons
-    assert "silhouette" not in [b.action for b in patient_buttons(avatars=False, silhouette=None)]
-    assert "silhouette" in [b.action for b in patient_buttons(avatars=False, silhouette=True)]
+    assert "silhouette" not in [b.action for b in patient_buttons(silhouette=None)]
+    assert "silhouette" in [b.action for b in patient_buttons(silhouette=True)]
 
 
 # ------------------------------------------------------------------ the physio's choice, results, history

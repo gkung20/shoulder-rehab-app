@@ -18,14 +18,12 @@ class PatientButton:
 LANGUAGE_BUTTON = L.LANGUAGE_BUTTON
 
 
-def patient_buttons(mode="running", arm="right", audio_enabled=True, details=False, help_visible=False, avatars=True, avatar_gender="male",
+def patient_buttons(mode="running", arm="right", audio_enabled=True, details=False, help_visible=False,
                     silhouette=False, language="fr", results=False):
     """Every button of the patient screen. Labels are French; the screen translates them when drawing."""
     primary = {"ready": ("start", "Commencer"), "running": ("pause", "Faire une pause"),
                "paused": ("resume", "Reprendre"), "finished": ("restart", "Nouvelle séance")}[mode]
     buttons = [
-        PatientButton("avatar_male", "Homme", L.AVATAR_MALE_BUTTON, selected=avatar_gender == "male"),
-        PatientButton("avatar_female", "Femme", L.AVATAR_FEMALE_BUTTON, selected=avatar_gender == "female"),
         # Both-arm exercise (arm "both"): the two buttons show as chosen and can't be pressed.
         PatientButton("arm_right", "Bras droit", L.ARM_RIGHT_BUTTON, mode in ("ready","paused") and arm != "both",
                       arm in ("right", "both")),
@@ -37,7 +35,6 @@ def patient_buttons(mode="running", arm="right", audio_enabled=True, details=Fal
         PatientButton("finish" if mode in ("running","paused") else "results",
                       "Terminer" if mode in ("running","paused") else "Mon bilan", L.FINISH_BUTTON,
                       mode in ("running","paused") or results),
-        PatientButton("avatars", "Voir la caméra" if avatars else "Voir les avatars", L.VIEW_BUTTON, selected=avatars),
         # During a session this place belongs to "J'ai mal" (key P); "Mesures" stays on key D.
         (PatientButton("hurt", "J'ai mal", L.DETAILS_BUTTON, tone="pain") if mode in ("running", "paused") else
          PatientButton("details", "Masquer les mesures" if details else "Mesures", L.DETAILS_BUTTON, selected=details)),
@@ -48,7 +45,7 @@ def patient_buttons(mode="running", arm="right", audio_enabled=True, details=Fal
     ]
     if help_visible:
         buttons.append(PatientButton("replay_tour", "Revoir la visite", L.REPLAY_TOUR_BUTTON))
-    if silhouette is not None and not avatars and not help_visible:
+    if silhouette is not None and not help_visible:
         # Small toggle in the camera view's top-right corner (None: no silhouette, side-on).
         buttons.append(PatientButton("silhouette", "Masquer la silhouette" if silhouette else "Silhouette",
                                      L.SILHOUETTE_ON_BUTTON if silhouette else L.SILHOUETTE_OFF_BUTTON, selected=silhouette))
@@ -68,8 +65,6 @@ class PatientControls:
     mode: str = "ready"
     details: bool = False
     help_visible: bool = False
-    avatars: bool = True
-    avatar_gender: str = "male"
     silhouette: bool = False
 
     def apply(self, action):
@@ -84,14 +79,8 @@ class PatientControls:
         if action == "details":
             self.details = not self.details
             return True
-        if action == "avatars":
-            self.avatars = not self.avatars
-            return True
         if action == "silhouette":
             self.silhouette = not self.silhouette
-            return True
-        if action in ("avatar_male","avatar_female"):
-            self.avatar_gender=action.removeprefix("avatar_")
             return True
         if action == "help":
             self.help_visible = not self.help_visible

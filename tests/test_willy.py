@@ -74,12 +74,10 @@ def test_willy_waves_before_the_session_and_cheers_at_the_end():
 
 
 @pytest.mark.parametrize("mode", ["ready", "running", "paused", "finished"])
-@pytest.mark.parametrize("avatars", [True, False])
-def test_dashboard_always_shows_willy(guide, mode, avatars):
+def test_dashboard_always_shows_willy(guide, mode):
     processor = SessionProcessor(ExerciseConfig.from_yaml())
     camera = np.full((480, 640, 3), 40, np.uint8)
-    image = render_dashboard(camera, _analysis(), processor, mode=mode, avatars=avatars, help_visible=mode == "paused",
-                             willy=guide)
+    image = render_dashboard(camera, _analysis(), processor, mode=mode, help_visible=mode == "paused", willy=guide)
     left, top, right, bottom = WILLY_BOX
     region = image[top:bottom, left:right].astype(int)
     background = np.array((249, 250, 250))  # BG in BGR order

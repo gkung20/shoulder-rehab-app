@@ -1,7 +1,7 @@
 """Regenerate Willy's sprite layers (assets/willy/) from willy_model.js.
 
 The app never runs three.js: it composites these pre-rendered, transparent
-layers with OpenCV, so Willy stays on screen even with --no-avatars.
+layers with OpenCV, so Willy stays on screen in every view.
 
     python -m pip install playwright && python -m playwright install chromium
     python tools/willy_sprites/render_sprites.py

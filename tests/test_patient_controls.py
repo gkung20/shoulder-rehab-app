@@ -81,12 +81,6 @@ def test_native_mouse_buttons_pause_inference_and_finish_before_closing(monkeypa
     import app_live_cv as cli
     import src.desktop_app as app
     monkeypatch.setenv("MOUVEMENT_DATA_DIR",str(tmp_path))
-    monkeypatch.setattr(app,"AvatarStage",lambda: Mock())
-    hands=Mock(detect=Mock(return_value={}))
-    monkeypatch.setattr(app,"HandDetector",lambda: hands)
-    hand_file=tmp_path/"hand_landmarker.task"
-    hand_file.write_bytes(b"x")
-    monkeypatch.setattr(app,"HAND_MODEL_PATH",hand_file)  # the optional hand model is "installed"
     monkeypatch.setattr(app,"enable_high_dpi",lambda: None)
     monkeypatch.setattr(app.Window,"pump",lambda self: None)  # loading screens: no key reads
     created=[]
@@ -97,8 +91,7 @@ def test_native_mouse_buttons_pause_inference_and_finish_before_closing(monkeypa
         created.append(processor)
         return processor
     monkeypatch.setattr(app,"SessionProcessor",make_processor)
-    # The hand model is off by default (Phase 6.5); switched on here so its pausing is checked too.
-    saved_config=replace(config(),performance=replace(config().performance,pose_thread=False,hand_model=True))
+    saved_config=replace(config(),performance=replace(config().performance,pose_thread=False))
     monkeypatch.setattr(cli.ExerciseConfig,"from_yaml",lambda: saved_config)
     class Capture:
         status_message="Test camera"
@@ -154,8 +147,6 @@ def test_native_mouse_buttons_pause_inference_and_finish_before_closing(monkeypa
     assert cli.main(["--skip-home"]) == 0
     assert created[0].process.call_count == 4
     assert detector.detect.call_count == 4
-    assert hands.detect.call_count == 4
-    hands.close.assert_called_once()
     assert all(size == window_dimensions for size in rendered_sizes)
     assert all(shape == (window_dimensions[1],window_dimensions[0],3) for shape in displayed_shapes)
     audio.begin_session.assert_called_once()
@@ -191,8 +182,6 @@ def test_app_opens_on_willys_home_and_reaches_the_session_after_the_safety_rules
     import src.desktop_app as app
     from src.willy_tour import WillyDirector
     monkeypatch.setenv("MOUVEMENT_DATA_DIR",str(tmp_path))
-    monkeypatch.setattr(app,"AvatarStage",lambda: Mock())
-    monkeypatch.setattr(app,"HandDetector",lambda: Mock(detect=Mock(return_value={})))
     monkeypatch.setattr(app,"enable_high_dpi",lambda: None)
     monkeypatch.setattr(app.Window,"pump",lambda self: None)  # loading screens: no key reads
     saved_config=replace(config(),performance=replace(config().performance,pose_thread=False))

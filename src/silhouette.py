@@ -21,7 +21,6 @@ import time
 import cv2
 import numpy as np
 
-from src.avatar_motion import demonstration_angle
 from src.geometry import PoseLandmarkIndex as I
 from src.user_profile import SILHOUETTE_BODIES
 from src.willy import exercise_screen_side
@@ -105,6 +104,21 @@ class SilhouetteGuide:
         angle = demonstration_angle(self.elapsed, target, hold)
         label = "Repos" if t < 1.5 else "Levez" if t < 4. else "Maintenez" if t < 4. + hold else "Redescendez"
         return angle, label
+
+
+
+def demonstration_angle(elapsed, target=90., hold=1.):
+    """A slow rest / raise / hold / lower cycle, in degrees: 1.5 s at rest, a 2.5 s raise, the
+    hold, then a 2.5 s return (moved here from the 3D coach, removed on 13 Dec)."""
+    hold = max(.5, hold)
+    t = max(0., elapsed) % (6.5 + hold)
+    if t < 1.5:
+        return 0.
+    if t < 4.:
+        return target * (.5 - .5 * math.cos(math.pi * (t - 1.5) / 2.5))
+    if t < 4. + hold:
+        return target
+    return target * (.5 + .5 * math.cos(math.pi * (t - 4. - hold) / 2.5))
 
 
 def layout(width, height, side=None, body=None):

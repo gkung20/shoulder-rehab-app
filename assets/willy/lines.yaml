@@ -115,11 +115,6 @@ S3.05:
   anim: nod
   en: "Got it: your {right / left} arm."
   fr: "C'est noté : votre bras {droit / gauche}."
-S3.06:
-  moment: Avatar buttons glow
-  anim: point
-  en: "Pick the coach who will show you the movement."
-  fr: "Choisissez le coach qui vous montrera le mouvement."
 S3.07:
   moment: Sound check plays
   anim: idle
@@ -218,33 +213,13 @@ S5.01:
 S5.02:
   moment: Top bar lights up
   anim: point
-  en: "Up here are the settings you chose: coach, arm and sound."
-  fr: "En haut, les réglages que vous avez choisis : coach, bras et son."
+  en: "Up here are the settings you chose: arm and sound."
+  fr: "En haut, les réglages que vous avez choisis : bras et son."
 S5.03:
   moment: Arm buttons glow
   anim: point
   en: "The arm can only be changed before you start or during a pause."
   fr: "Le bras se change seulement avant de commencer ou pendant une pause."
-S5.04:
-  moment: Coach panel (left) lights up
-  anim: point
-  en: "On the left, the coach shows the movement at your pace."
-  fr: "À gauche, le coach montre le mouvement à votre rythme."
-S5.05:
-  moment: Patient avatar (right) lights up
-  anim: point
-  en: "On the right, your avatar copies your movements live."
-  fr: "À droite, votre avatar reproduit vos mouvements en direct."
-S5.06:
-  moment: Camera thumbnail lights up
-  anim: point
-  en: "This small window shows your camera, to check your framing."
-  fr: "Cette petite fenêtre montre votre caméra, pour vérifier le cadrage."
-S5.07:
-  moment: View button glows
-  anim: point
-  en: "This button switches between the avatars and the camera view."
-  fr: "Ce bouton alterne entre les avatars et la vue caméra."
 S5.08:
   moment: Guidance text lights up
   anim: point
@@ -400,10 +375,10 @@ S6.13:
   en: "Move gently. If it hurts, stop and rest."
   fr: "Bougez en douceur. Si ça fait mal, arrêtez-vous et reposez-vous."
 S6.14:
-  moment: Coach panel lights up
-  anim: point
-  en: "The coach on the left will do it with you every time."
-  fr: "Le coach, à gauche, le fera avec vous à chaque fois."
+  moment: After the demonstration
+  anim: nod
+  en: "I'll do it with you every time."
+  fr: "Je le ferai avec vous à chaque fois."
 S6.15:
   moment: Watch again and Next appear
   anim: cheer

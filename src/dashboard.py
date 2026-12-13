@@ -375,7 +375,7 @@ IN_STAGE_BUTTONS=("silhouette","replay_tour")
 
 
 @lru_cache(maxsize=16)
-def _chrome(width,height,lang,mode,arm,audio_enabled,details,help_visible,avatars,avatar_gender,silhouette,results,show_controls,
+def _chrome(width,height,lang,mode,arm,audio_enabled,details,help_visible,silhouette,results,show_controls,
             access=None):
     """The parts of the patient screen that only change with its state, not with each frame.
 
@@ -389,7 +389,8 @@ def _chrome(width,height,lang,mode,arm,audio_enabled,details,help_visible,avatar
     p.rule(32,98,1248,98)
     p.rule(32,732,1248,732)
     if show_controls:
-        for button in patient_buttons(mode,arm,audio_enabled,details,help_visible,avatars,avatar_gender,silhouette,lang,results):
+        for button in patient_buttons(mode=mode,arm=arm,audio_enabled=audio_enabled,details=details,
+                                      help_visible=help_visible,silhouette=silhouette,language=lang,results=results):
             if button.action not in IN_STAGE_BUTTONS:
                 _button(p,button)
     else:
@@ -402,8 +403,8 @@ def _chrome(width,height,lang,mode,arm,audio_enabled,details,help_visible,avatar
 
 def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_enabled=True,audio_status="",
                      *,mode="running",details=False,help_visible=False,show_controls=True,output_size=None,
-                     avatar_stage=None,avatars=True,avatar_gender="male",willy=None,speaking=False,
-                     silhouette=False,lang="fr",overlay=None,sets=None,now=0.,results=False,guidance=None,cache=True):
+                     willy=None,speaking=False,silhouette=False,lang="fr",overlay=None,sets=None,now=0.,results=False,
+                     guidance=None,cache=True):
     """The patient screen. `overlay` (src.willy_overlay.Overlay) adds Willy's bubble and the tour's spotlight.
 
     What doesn't change from frame to frame (background, title, top and bottom bars, footer) is
@@ -413,14 +414,11 @@ def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_ena
     if width <= 0 or height <= 0:
         width,height=CANVAS_SIZE
     viewport=canvas_viewport(CANVAS_SIZE,width,height)
-    chrome_key=(width,height,lang,mode,processor.arm,audio_enabled,details,help_visible,avatars,avatar_gender,
+    chrome_key=(width,height,lang,mode,processor.arm,audio_enabled,details,help_visible,
                 silhouette,results,show_controls,accessibility.current().key())
     canvas=(_chrome(*chrome_key) if cache else _chrome.__wrapped__(*chrome_key)).copy()
     p=_Painter(canvas,viewport,lang)
-    use_avatars=avatars and avatar_stage is not None
-    p.text((32,108),"VOTRE COACH" if use_avatars else "CAMÉRA",11,MUTED)
-    if use_avatars:
-        p.text((468,108),"VOTRE MOUVEMENT · ESTIMATION",11,MUTED)
+    p.text((32,108),"CAMÉRA",11,MUTED)
 
     video=camera_frame.copy()
     if details and analysis.landmarks:
@@ -428,7 +426,7 @@ def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_ena
     if mirror:
         video=cv2.flip(video,1)
     guide_text=None
-    if silhouette and not use_avatars and not help_visible:
+    if silhouette and not help_visible:
         guide_text=silhouette_frame(video,analysis,mode,processor,mirror,_SILHOUETTE)
     # Resample only the camera, directly into its final physical-pixel viewport.
     x1,y1,x2,y2=p.box(L.STAGE)
@@ -441,28 +439,6 @@ def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_ena
                  (x1+(x2-x1-video_width)//2,y1+(y2-y1-video_height)//2))
     if guide_text is not None:
         _silhouette_labels(p,guide_text)
-    if use_avatars:
-        scene,tracked=avatar_stage.render(analysis,processor,mode,(vw,vh),(x2-x1,y2-y1))
-        canvas.paste(Image.fromarray(scene),(x1,y1))
-        p.rule(446,150,446,545)
-        p.text((54,150),"Démonstration",16)
-        resting=getattr(avatar_stage,'resting_sides',set())
-        partial=isinstance(resting,set) and len(resting)==1
-        side=getattr(processor,"side_view",False)  # arm forward: the figure shows the measured angle
-        label=("De profil · angle mesuré" if tracked and side else
-               "Suivi partiel · bras au repos" if tracked and partial else "En direct" if tracked
-               else "Au repos · aucun suivi")
-        p.text((472,150),label,15)
-        # A framing preview remains visible, without covering the moving arms.
-        thumb_w,thumb_h=round(L.CAMERA_THUMBNAIL.width*p.sx),round(L.CAMERA_THUMBNAIL.height*p.sy)
-        thumb_scale=min(thumb_w/vw,thumb_h/vh)
-        thumb=cv2.resize(video,(max(1,round(vw*thumb_scale)),max(1,round(vh*thumb_scale))))
-        canvas.paste(Image.fromarray(cv2.cvtColor(thumb,cv2.COLOR_BGR2RGB)),p.point(L.CAMERA_THUMBNAIL.x0,L.CAMERA_THUMBNAIL.y0))
-        p.text((54,570),"Exemple à votre rythme",12,MUTED)
-        detailed=getattr(avatar_stage,'detailed_hands',0)
-        p.text((550,570),"De profil : l'autre bras n'est pas suivi" if side else
-               "Paume et doigts suivis" if isinstance(detailed,int) and detailed>0
-               else "Main absente : bras au repos",12,MUTED)
 
     p.rule(892,132,892,706)
     title,body,status=patient_guidance(analysis,mode,processor,lang,sets,now,guidance)
@@ -527,11 +503,11 @@ def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_ena
         p.rect((52,152,840,582),fill=BG,outline=LINE)
         p.text((82,175),"Comment faire",27)
         tips=["Willy, votre guide, reste à droite de l’écran et bouge avec vous.",
-              "Choisissez votre avatar et le bras suivi en haut de l’écran.",
+              "Choisissez le bras suivi en haut de l’écran.",
               "Vue caméra : « Silhouette » (touche G) montre où vous placer et le geste à suivre.",
               "Montrez les deux épaules et le coude du bras suivi.",
               "Commencez, puis gardez le bras baissé quelques instants.",
-              "Suivez le coach et le texte : lever, maintenir, redescendre.",
+              "Suivez Willy et le texte : lever, maintenir, redescendre.",
               "Faites une pause quand vous en avez besoin. Arrêtez en cas de douleur."]
         # The tips shrink (large text) until all of them fit in the panel ("Revoir la visite" is at the top).
         room=570-235
@@ -549,7 +525,8 @@ def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_ena
     spotlight=overlay.spotlight if overlay is not None else None
     guide=_draw_willy(canvas,p,willy,analysis,mode,processor,mirror,speaking,willy_box,spotlight)
     if show_controls:  # buttons inside the stage go over the camera; the bars' buttons are in the cached layer
-        for button in patient_buttons(mode,processor.arm,audio_enabled,details,help_visible,avatars,avatar_gender,silhouette,lang,results):
+        for button in patient_buttons(mode=mode,arm=processor.arm,audio_enabled=audio_enabled,details=details,
+                                      help_visible=help_visible,silhouette=silhouette,language=lang,results=results):
             if button.action in IN_STAGE_BUTTONS:
                 _button(p,button)
     if overlay is not None:

@@ -55,8 +55,6 @@ CANVAS = Rect(0, 0, *CANVAS_SIZE)
 
 # --- Exercise screen: top bar -------------------------------------------------------------
 LANGUAGE_BUTTON = Rect(264, 22, 404, 76)
-AVATAR_MALE_BUTTON = Rect(424, 22, 550, 76)
-AVATAR_FEMALE_BUTTON = Rect(558, 22, 684, 76)
 ARM_RIGHT_BUTTON = Rect(728, 22, 876, 76)
 ARM_LEFT_BUTTON = Rect(884, 22, 1032, 76)
 AUDIO_BUTTON = Rect(1070, 22, 1248, 76)
@@ -64,16 +62,12 @@ AUDIO_BUTTON = Rect(1070, 22, 1248, 76)
 # --- Exercise screen: bottom bar ----------------------------------------------------------
 MAIN_BUTTON = Rect(32, 750, 248, 806)
 FINISH_BUTTON = Rect(264, 750, 420, 806)
-VIEW_BUTTON = Rect(436, 750, 614, 806)
 DETAILS_BUTTON = Rect(630, 750, 814, 806)
 HELP_BUTTON = Rect(830, 750, 998, 806)
 QUIT_BUTTON = Rect(1096, 750, 1248, 806)
 
 # --- Exercise screen: panels and in-panel buttons -----------------------------------------
-STAGE = Rect(32, 132, 860, 602)            # camera or the two avatars
-COACH_PANEL = Rect(32, 132, 446, 602)      # left half of the stage in the avatar view
-PATIENT_PANEL = Rect(446, 132, 860, 602)   # right half of the stage in the avatar view
-CAMERA_THUMBNAIL = Rect(366, 494, 526, 584)
+STAGE = Rect(32, 132, 860, 602)            # the camera
 REPLAY_TOUR_BUTTON = Rect(560, 168, 808, 214)  # in the help panel, beside its title (the tips need the room)
 SILHOUETTE_ON_BUTTON = Rect(632, 144, 848, 184)  # "Masquer la silhouette": wider label
 SILHOUETTE_OFF_BUTTON = Rect(712, 144, 848, 184)
@@ -97,14 +91,9 @@ HOME_RESULTS_BUTTON = Rect(404, 28, 584, 80)
 # --- Willy's tour spotlight zones (exercise screen) ---------------------------------------
 _PAD = 6  # spotlight margin around grouped buttons
 TOUR_ZONES = {
-    "top_bar": Rect(416, 16, 1256, 82),
-    "avatar_buttons": AVATAR_MALE_BUTTON.union(AVATAR_FEMALE_BUTTON).inset(-_PAD),
+    "top_bar": ARM_RIGHT_BUTTON.union(AUDIO_BUTTON).inset(-_PAD),
     "arm_buttons": ARM_RIGHT_BUTTON.union(ARM_LEFT_BUTTON).inset(-_PAD),
     "sound_button": AUDIO_BUTTON.inset(-_PAD),
-    "coach_panel": COACH_PANEL,
-    "patient_panel": PATIENT_PANEL,
-    "camera_thumbnail": CAMERA_THUMBNAIL,
-    "view_button": VIEW_BUTTON,
     "guidance": GUIDANCE,
     "counter": COUNTER,
     "progress": PROGRESS,

@@ -29,6 +29,7 @@ Updated after every phase.
 | 9 Willy polish | done | mouth follows the voice, points and looks at each zone, idle variety, pronunciation pass, express tour, chattiness |
 | 10 More for patients | done | both arms sideways, arm forward with the camera at the side (2 Dec), accessibility page, week dots and badges; 10.4 not chosen |
 | 11 New silhouette body | done, waiting for approval | half-body framing (Marwane, 27 Nov); CC0 MakeHuman bodies (woman, man) in the physio settings, the current body stays the default; before/after sheet sent |
+| After the sprint (13 Dec) | done | 3D coach and patient figure removed (Marwane) |
 
 ## Desktop folder
 
@@ -269,6 +270,14 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
   reports itself unavailable, so a PC with broken sound still opens the app, with his bubble only.
 - The Linux runner then also missed `libGLESv2.so.2`, which MediaPipe's pose model needs there: the
   workflow installs `libgles2` with the other system libraries.
+- 13 Dec, Marwane: "delete this 2 models as they have no use" (the 3D coach and the patient's 3D
+  figure). Removed completely: the avatar view, its buttons (Homme / Femme, Voir les avatars), the
+  coach choice in the tour (S3.06) and the screen tour's coach lines (S5.04-S5.07), Panda3D, and
+  the hand model, which only drew palms and fingers on the figures. S5.02 and S6.14 no longer name
+  the coach. The silhouette's demo cycle moved into `src/silhouette.py`. The figures' tests went with
+  them (nothing they checked remains); the app test that checks pausing stops the pose model keeps
+  that check. Old profiles keep loading (the coach choice is ignored), and `--no-avatars`,
+  `--hands` and `--no-hands` are still accepted and do nothing. Licence blocker B4 is closed.
 
 ## To test on the PC
 
@@ -277,10 +286,10 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
   arm toward the camera. Check that facing the camera makes Willy say "Tournez-vous de côté", that
   turning the other way makes him say "Faites demi-tour", that a raise in front of you is counted
   and its angle looks right (90 deg = arm level), and that leaning back gives "Gardez le tronc
-  droit". Swinging the arm behind you must count nothing. Look at Willy and the 3D coach: both
-  side-on, raising the arm forward. Then go back to "Un bras": everything as before.
+  droit". Swinging the arm behind you must count nothing. Look at Willy: side-on, raising the arm
+  forward. Then go back to "Un bras": everything as before.
 - After Phase 11: Réglages kiné (0000) → "Écran et voix" → "Corps de la silhouette": choose
-  "Nouvelle, femme", save, open the camera view (V) and the silhouette (G). Check that the head
+  "Nouvelle, femme", save, and show the silhouette (G). Check that the head
   sits near the top and the hands just above the bottom, that the outline turns green when your
   shoulders match, and that the arm and shoulder move smoothly. Then try "Nouvelle, homme", the
   both-arms exercise, and "Actuelle". Tell me which body should become the default.

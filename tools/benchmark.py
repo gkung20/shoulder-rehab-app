@@ -56,7 +56,7 @@ def measurements(runs=100):
 
     def dashboard(size):
         return lambda: render_dashboard(camera, analysis, processor, fps=30, mode="running", willy=guide,
-                                        output_size=size, avatars=False)
+                                        output_size=size)
 
     profile = Profile.load(Path("/nonexistent/benchmark-profile.json"))
     director = WillyDirector(profile, SimpleNamespace(), guide=guide)

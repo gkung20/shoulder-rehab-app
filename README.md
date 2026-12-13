@@ -139,8 +139,7 @@ le patient). L'épaule, le coude et la hanche de ce côté doivent être visible
   ni mesurée ni comptée comme une mesure manquante (vide dans l'export).
 - **Calibration** : de profil, bras détendu le long du corps (« De profil, gardez le bras au repos »).
 - **À l'écran** : pas de silhouette (elle est dessinée de face) ; Willy se met de profil pour suivre
-  le bras du patient et pour montrer l'exercice ; le coach 3D et la figure du patient se tournent de
-  profil et lèvent le bras devant eux (la figure montre l'angle mesuré). La visite règle la caméra
+  le bras du patient et pour montrer l'exercice. La visite règle la caméra
   avec la réplique S4.12 au lieu de la silhouette, et les répliques parlent du bras « devant vous »
   (variantes `forward:` dans `assets/willy/lines.yaml`).
 
@@ -207,9 +206,6 @@ le patient). L'épaule, le coude et la hanche de ce côté doivent être visible
   (*lite*) et s'en souvient. Les réglages kiné l'indiquent (« Modèle rapide utilisé ») et
   permettent de choisir : Automatique, Précis ou Rapide. `--model` l'emporte toujours. Le seuil
   est `performance: auto_lite_fps` (0 pour ne jamais changer).
-- **Mains détaillées désactivées par défaut** : le modèle des mains ne servait qu'à dessiner
-  paumes et doigts sur les avatars et coûtait environ 12 ms par image. Pour le réactiver :
-  `--hands`, ou `performance: hand_model: true`.
 
 ## Journal et écran d'erreur
 
@@ -225,10 +221,10 @@ journal** et **Fermer**, au lieu d'une trace dans la console.
 
 ## Silhouette guide en vue caméra
 
-En vue caméra (**Voir la caméra** ou **V**), un petit bouton **Silhouette** en
+Dans la vue caméra, un petit bouton **Silhouette** en
 haut à droite de la vidéo (ou la touche **G**) affiche une **silhouette 3D
-transparente** (bleu translucide avec contour lumineux). Elle montre **où se placer** et fait le mouvement au rythme du
-coach (repos, lever, maintenir, redescendre), avec le bras choisi, en miroir.
+transparente** (bleu translucide avec contour lumineux). Elle montre **où se placer** et fait le mouvement à un
+rythme lent et régulier (repos, lever, maintenir, redescendre), avec le bras choisi, en miroir.
 C'est un **demi-corps**, de la tête jusqu'aux mains bras le long du corps : l'abduction n'a
 pas besoin des jambes, donc le patient se place environ un quart plus près de l'écran
 qu'avec le corps entier. Les hanches restent bien dans l'image, car l'angle se mesure par
@@ -268,113 +264,14 @@ python tools/silhouette_frames/render_frames.py --body build/bodies/makehuman-fe
 python tools/silhouette_frames/render_frames.py --body build/bodies/makehuman-male.json --out assets/silhouette/makehuman-male
 ```
 
-## Coach médecin 3D et avatars homme / femme
+## Coach 3D retiré
 
-Dans **`app_live_cv.py`**, le médecin et un personnage utilisateur texturé apparaissent côte à côte dans la
-même fenêtre : le médecin démontre l’abduction du bras choisi, et l’avatar
-utilisateur reproduit les épaules, coudes et poignets visibles pendant la séance.
-Les consignes françaises, la voix discrète et le compteur restent disponibles.
-Avant **Commencer**, seul le coach s’anime : aucun suivi utilisateur ni comptage
-n’est lancé. Pendant le suivi, la démonstration accompagne les phases lever,
-maintenir et redescendre ; pendant la calibration, le coach garde le bras baissé.
-Une pause fige le coach et ramène les bras utilisateur au repos,
-explicitement marqué **Au repos · aucun suivi**.
-
-Les boutons **Homme / Femme** choisissent le personnage utilisateur sans changer
-le bras suivi, les mesures ou le comptage. Le médecin garde une posture neutre
-et le coude droit ; pendant la montée et la descente, son angle suit le rythme
-mesuré, limité à la cible prévue. Pendant le maintien, il montre la cible.
-
-Le rendu inverse maintenant **droite → gauche / gauche → droite**, pour le
-médecin et l’utilisateur, afin de correspondre à l’affichage demandé. Le bras
-anatomique choisi pour le comptage ne change pas. Les angles affichés utilisent
-un filtre adaptatif **One Euro**, un rejet des sauts isolés, une limite de vitesse
-et des rotations bornées sans retournement axial des mains. Le coude conserve
-son sens de flexion jusqu’au retour près de l’extension. Ces limites sont
-graphiques : elles ne corrigent pas les observations utilisées pour les mesures.
-
-Les clavicules accompagnent maintenant l’élévation des bras et le haut du thorax
-suit l’inclinaison de la ligne des épaules. Le ventre, le bassin et les jambes
-restent fixes ; la tête effectue de petits mouvements naturels. Si une main disparaît du suivi, son bras
-reste visible et redescend doucement au repos. À son retour, le mouvement reprend
-progressivement. **Suivi partiel · bras au repos** distingue ce repos automatique
-du mouvement réellement observé ; il ne compte jamais comme une répétition.
-
-Les doigts suivent désormais la main même sous la taille : ils sont exclus de
-la règle qui garde le ventre fixe, ce qui supprime les pointes étirées à côté du
-bassin. Au repos, un léger écart des bras évite d’enfoncer les mains dans les
-cuisses. La tête tourne doucement (±3°), avec une respiration et un balancement
-très discrets du haut du corps. Ces animations sont décoratives, sans suivi du
-visage ni influence sur les mesures ; elles se figent pendant une pause.
-
-Les mouvements vers l’avant utilisent aussi la profondeur estimée des épaules,
-coudes et poignets MediaPipe, quand leur visibilité est suffisante. Une main
-qui passe devant le thorax est gardée du côté visible du corps, avec un léger
-accompagnement du bras pour éviter de traverser le torse. La profondeur est
-lissée et bornée, sans allonger les os. Si elle manque, le suivi reprend les
-positions de l’image avec la même protection devant le corps.
-
-Le suivi détaillé des mains utilise désormais **MediaPipe Hand Landmarker** en
-plus du modèle de pose : 21 points par main, normale de la paume, orientation du
-poignet et flexion des doigts. Il n’est plus actif par défaut (environ 12 ms par
-image pour un rendu seulement) : lancez l’application avec `--hands`, ou mettez
-`performance: hand_model: true`, quand le modèle local est présent. **Paume et
-doigts suivis** indique qu’une main détaillée est disponible. Le fichier officiel
-(~7,8 Mo) est téléchargé avec les autres modèles ; pour une autre installation :
-
-```powershell
-python models/download_models.py hand_landmarker.task
-python .\app_live_cv.py --hands
-```
-
-Le passage du bras devant le corps est aussi moins restreint : la limite visuelle
-vers l’intérieur passe de −15° à −65°. Les mouvements du poignet et des doigts
-restent lissés et bornés. Les modèles utilisateur n’ont que trois chaînes de
-doigts, donc leur reproduction est approximative. Le modèle de main améliore
-l’orientation locale, **pas la distance globale entre la main et le torse**.
-Cette distance dépend encore de l’estimation 3D du modèle de pose.
-
-Une petite vidéo aide au cadrage. **Voir la caméra / Voir les avatars** ou **V**
-change la vue sans interrompre la séance. L’aide et les commandes habituelles
-fonctionnent dans les deux vues. Le rendu 3D est recalculé à la résolution de la
-fenêtre, y compris en plein écran.
-
-Les dépendances sont ajoutées à `requirements.txt` et aux contraintes Windows :
-
-```powershell
-python -m pip install -r requirements.txt -c constraints-windows-py313.txt
-python .\app_live_cv.py
-
-# Mode caméra seul si le pilote graphique ne permet pas le rendu 3D
-python .\app_live_cv.py --no-avatars
-```
-
-Les trois personnages locaux sont chargés depuis **`alo/`**. Leurs textures sont
-intégrées aux GLB. Les transformations de scène redondantes des exports sont
-contournées en utilisant directement les matrices de liaison du squelette : les
-bras tournent sans les étirements du premier essai d’import. Les proportions du
-personnage sont conservées ; le mouvement ne change pas la longueur des os.
-Voir [les fichiers attendus et les limites du rendu](docs/avatar-assets.md).
-Sans les trois fichiers, le rendu utilise les mannequins procéduraux de secours.
-Sous Windows, le runtime vocal ONNX est préchargé avant le moteur 3D pour éviter
-un arrêt natif pendant l’initialisation de Piper.
-Le visage n’est pas requis par le retargeting. Les épaules doivent être visibles.
-Les bras sans main exploitable sont ramenés au repos pour l’affichage uniquement.
-Le ventre et les jambes restent stables. La géométrie 3D des bras est pilotée
-par les positions dans l’image et une profondeur monoculaire estimée, avec
-correction du format et lissage : **ce n’est pas une mesure physique fiable
-de la profondeur**. Le rendu ne modifie jamais les mesures
-ni le verdict. Les limites du détecteur MediaPipe restent présentes.
-
-Cette vue 3D est disponible dans l’application OpenCV ; Streamlit conserve sa
-vue caméra. Le suivi du corps complet, la profondeur réelle et une déformation
-anatomique de l’épaule restent hors du périmètre de cette version.
-
-Pour vérifier les modèles et générer des aperçus sans webcam :
-
-```powershell
-python -m tools.preview_avatars
-```
+Le médecin 3D qui montrait le mouvement et la figure 3D qui copiait le patient ont été retirés le
+13 décembre 2026 : ils n'apportaient rien à la séance, ralentissaient le démarrage et chaque image,
+et leurs modèles téléchargés n'avaient pas de licence connue. Panda3D et le modèle des mains ne sont
+plus installés. Willy montre le mouvement et bouge avec le patient ; les mesures et le comptage
+n'ont jamais dépendu de ces figures. Les anciennes options `--no-avatars`, `--hands` et `--no-hands`
+sont encore acceptées et ne font plus rien.
 
 ## Mise à jour : comptage, suivi et affichage
 
@@ -486,7 +383,7 @@ Les exports conservent les réglages, la calibration et l'identifiant du modèle
 L'évaluation affiche la couverture et des résultats par participant/condition,
 sans prétendre prouver l'absence de biais.
 
-Voir [la démarche de validation et les limites de l’avatar](docs/validation-and-avatar.md).
+Voir [la démarche de validation et ses limites](docs/reliability-and-evaluation.md).
 Le personnage animé est prévu pour une étape ultérieure ; le moteur de suivi est
 déjà séparé du rendu pour permettre cette évolution.
 
@@ -660,7 +557,7 @@ shoulder-rehab-app/
 ├── demo.py                     # Démonstrateur autonome (4 scénarios simulés ou caméra directe)
 ├── requirements.txt            # Dépendances ; contraintes Windows dans un fichier séparé
 ├── constraints-windows-py313.txt # Versions de l’environnement Windows testé
-├── docs/validation-and-avatar.md # Limites, évaluation et évolution de l’avatar
+├── docs/reliability-and-evaluation.md # Fiabilité, limites et évaluation
 └── README.md                   # Documentation du projet
 ```
 
@@ -686,7 +583,7 @@ python -m venv .env
 # Installer les bibliothèques requises (Windows / Python 3.13)
 python -m pip install -r requirements.txt -c constraints-windows-py313.txt
 
-# Télécharger MediaPipe Full (~9 Mo) et Lite (~5 Mo), le modèle des mains (~8 Mo)
+# Télécharger MediaPipe Full (~9 Mo) et Lite (~5 Mo)
 # et les deux voix de Willy (Piper « fr_FR-tom-medium » et « en_US-ryan-medium », ~64 Mo chacune)
 python models/download_models.py
 ```
@@ -818,7 +715,7 @@ python evaluate_dataset.py quality
 avec ce qui bloque un partage hors démonstration étudiante non commerciale et les solutions
 possibles : [docs/licences.md](docs/licences.md). En bref : Piper est sous GPL-3.0, la voix
 anglaise Ryan est non commerciale, la voix française Tom est sous AGPL-3.0 avec des conditions
-de son auteur, et les avatars GLB comme le corps de la silhouette n'ont pas de licence connue.
+de son auteur, et le corps de la silhouette par défaut n'a pas de licence connue.
 Le code de Mouvement lui-même n'a pas encore de licence : décision à prendre en équipe.
 
 Références et attributions du projet. Les mesures publiées par ces projets ne constituent pas une validation de ce prototype :

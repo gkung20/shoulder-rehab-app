@@ -113,7 +113,7 @@ EN = {
     "Montez les deux bras à la même hauteur": "Raise both arms to the same height",
     "Modèle rapide utilisé (ce PC est lent pour le modèle précis)":
         "Fast model in use (this PC is slow for the accurate model)",
-    "Je me prépare…": "Getting ready…", "Préparation des avatars 3D…": "Preparing the 3D avatars…",
+    "Je me prépare…": "Getting ready…",
     "Démarrage de la caméra…": "Starting the camera…", "Chargement du suivi du mouvement…": "Loading movement tracking…",
     "Préparation de ma voix…": "Preparing my voice…",
     "Caméra déconnectée, reconnexion…": "Camera disconnected, reconnecting…",
@@ -125,18 +125,7 @@ EN = {
         "The measured rest is close to the target, so the plan keeps its values. Lower the target minimum or raise the rest maximum.",
     # Header and panels
     "Épaule / séance guidée": "Shoulder / guided session",
-    "VOTRE COACH": "YOUR COACH",
     "CAMÉRA": "CAMERA",
-    "VOTRE MOUVEMENT · ESTIMATION": "YOUR MOVEMENT · ESTIMATE",
-    "Démonstration": "Demonstration",
-    "Suivi partiel · bras au repos": "Partial tracking · arm at rest",
-    "En direct": "Live",
-    "Au repos · aucun suivi": "At rest · not tracking",
-    "Exemple à votre rythme": "Example at your pace",
-    "Paume et doigts suivis": "Palm and fingers tracked",
-    "Main absente : bras au repos": "No hand visible: arm at rest",
-    "De profil · angle mesuré": "Side-on · measured angle",
-    "De profil : l'autre bras n'est pas suivi": "Side-on: the other arm is not tracked",
     "RÉPÉTITIONS": "REPETITIONS",
     "Comptées au retour au repos": "Counted back at rest",
     "Son indisponible. Suivez le texte.": "Sound unavailable. Follow the text.",
@@ -189,20 +178,19 @@ EN = {
     "Comment faire": "How it works",
     "Willy, votre guide, reste à droite de l’écran et bouge avec vous.":
         "Willy, your guide, stays on the right of the screen and moves with you.",
-    "Choisissez votre avatar et le bras suivi en haut de l’écran.":
-        "Choose your coach and the tracked arm at the top of the screen.",
+    "Choisissez le bras suivi en haut de l’écran.": "Choose the tracked arm at the top of the screen.",
     "Vue caméra : « Silhouette » (touche G) montre où vous placer et le geste à suivre.":
         "Camera view: “Silhouette” (G key) shows where to stand and the movement to follow.",
     "Montrez les deux épaules et le coude du bras suivi.": "Show both shoulders and the elbow of the tracked arm.",
     "Commencez, puis gardez le bras baissé quelques instants.": "Start, then keep your arm down for a few moments.",
-    "Suivez le coach et le texte : lever, maintenir, redescendre.": "Follow the coach and the text: raise, hold, lower.",
+    "Suivez Willy et le texte : lever, maintenir, redescendre.": "Follow Willy and the text: raise, hold, lower.",
     "Faites une pause quand vous en avez besoin. Arrêtez en cas de douleur.":
         "Take a break whenever you need one. Stop if you feel pain.",
     # Buttons
-    "Homme": "Man", "Femme": "Woman", "Bras droit": "Right arm", "Bras gauche": "Left arm",
+    "Bras droit": "Right arm", "Bras gauche": "Left arm",
     "Son activé": "Sound on", "Son coupé": "Sound off", "Commencer": "Start", "Faire une pause": "Pause",
     "Reprendre": "Resume", "Nouvelle séance": "New session", "Terminer": "Finish", "Mon bilan": "My results",
-    "Voir la caméra": "Show camera", "Voir les avatars": "Show avatars", "Masquer les mesures": "Hide measurements",
+    "Masquer les mesures": "Hide measurements",
     "Mesures": "Measurements", "Fermer l’aide": "Close help", "Aide": "Help", "Fermer": "Close",
     "Masquer la silhouette": "Hide silhouette", "Revoir la visite": "Replay the tour",
     # Silhouette

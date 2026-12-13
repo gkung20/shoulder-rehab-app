@@ -118,8 +118,8 @@ def test_first_use_tour_walks_through_every_scenario(tmp_path):
     assert not d.permits("start")
     h.press("understand")
     h.until("S3.01")
-    assert d.screen == "dashboard" and d.want_avatars is True and d.want_silhouette is False
-    # Scenario 3: a first name, the arm, the coach, the sound.
+    assert d.screen == "dashboard" and d.want_silhouette is False
+    # Scenario 3: a first name, the arm, the sound.
     h.until("S3.02")
     assert d.typing and d.overlay.text_field is not None
     for key in b"Amina":
@@ -133,9 +133,6 @@ def test_first_use_tour_walks_through_every_scenario(tmp_path):
     h.processor.arm = "left"
     h.press("arm_left")
     assert h.text == "Got it: your left arm." and h.profile.arm == "left"
-    h.until("S3.06")
-    h.press("avatar_female")
-    assert h.profile.avatar_gender == "female"
     h.until("S3.07")
     h.press("next")
     h.until("S3.08")
@@ -149,7 +146,7 @@ def test_first_use_tour_walks_through_every_scenario(tmp_path):
     h.until("S3.10")
     # Scenario 4: camera view with the silhouette; Willy reads the placement.
     h.until("S4.01")
-    assert d.want_avatars is False and d.want_silhouette is True
+    assert d.want_silhouette is True
     h.until("S4.04")
     assert d.wants_tracking
     h.alignment = (False, "Approchez-vous un peu")

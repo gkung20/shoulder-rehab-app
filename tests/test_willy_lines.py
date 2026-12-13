@@ -28,7 +28,11 @@ def test_every_scenario_line_of_the_doc_is_in_the_script(script):
     expected |= {f"E3.{i:02d}" for i in range(1, 8)} | {f"E4.{i:02d}" for i in range(1, 12)}
     expected |= {f"E5.{i:02d}" for i in range(1, 6)} | {f"E5.{i:02d}" for i in range(10, 21)}
     expected |= {f"E6.{i:02d}" for i in range(1, 9)} | {f"E7.{i:02d}" for i in range(1, 4)}
-    assert expected <= set(script.ids())
+    # The 3D coach was removed on 13 Dec: its lines (choosing the coach, its two panels, the camera
+    # thumbnail, the button switching to it) went with it.
+    removed = {"S3.06", "S5.04", "S5.05", "S5.06", "S5.07"}
+    expected -= removed
+    assert expected <= set(script.ids()) and not removed & set(script.ids())
 
 
 def test_both_languages_use_the_same_blanks_and_options(script):
@@ -102,24 +106,12 @@ def _drawn_text(monkeypatch, **kwargs):
     return seen
 
 
-class _Stage:
-    """Stands in for the 3D avatars, to draw the avatar view's labels."""
-    resting_sides = {"left"}
-    detailed_hands = 0
-
-    def render(self, analysis, processor, mode, source, size):
-        return np.full((size[1], size[0], 3), 200, np.uint8), True
-
-
 @pytest.mark.parametrize("state", [
     {"mode": "ready"}, {"mode": "running"}, {"mode": "paused", "help_visible": True},
-    {"mode": "finished", "details": True}, {"mode": "ready", "avatars": False, "silhouette": True},
-    {"mode": "running", "details": True}, {"mode": "running", "avatars": True, "stage": True}])
+    {"mode": "finished", "details": True}, {"mode": "ready", "silhouette": True},
+    {"mode": "running", "details": True}])
 def test_english_screen_has_no_french_left(monkeypatch, state):
     from src.i18n import EN
-    state = dict(state)
-    if state.pop("stage", False):
-        state["avatar_stage"] = _Stage()
     drawn = _drawn_text(monkeypatch, **state)
     allowed = {"mouvement", "Français", "Silhouette"}
     for text in drawn:

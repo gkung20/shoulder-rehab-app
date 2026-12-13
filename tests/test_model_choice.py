@@ -35,7 +35,7 @@ def patient():
 
 def test_a_slow_pc_switches_to_the_fast_model_and_remembers_it(monkeypatch, tmp_path):
     monkeypatch.setattr(pose_detector, "installed_pose_model", installed("full", "lite"))
-    app = make_app(monkeypatch, tmp_path, patient(), args=("--no-avatars", "--skip-home"), language="fr",
+    app = make_app(monkeypatch, tmp_path, patient(), args=("--skip-home",), language="fr",
                    tour_done=True)
     switched = []
 
@@ -49,7 +49,7 @@ def test_a_slow_pc_switches_to_the_fast_model_and_remembers_it(monkeypatch, tmp_
     profile = Profile.load()
     assert profile.auto_lite and profile.pose_model is None
     # next start: straight to the fast model, and the physio sees why
-    again = make_app(monkeypatch, tmp_path, patient(), args=("--no-avatars", "--skip-home"))
+    again = make_app(monkeypatch, tmp_path, patient(), args=("--skip-home",))
     assert again.chosen_pose_model() == "lite"
     form = physio.SettingsForm(again.plan)
     form.model, form.auto_lite = None, True
@@ -59,7 +59,7 @@ def test_a_slow_pc_switches_to_the_fast_model_and_remembers_it(monkeypatch, tmp_
 
 def test_a_fast_pc_keeps_the_accurate_model(monkeypatch, tmp_path):
     monkeypatch.setattr(pose_detector, "installed_pose_model", installed("full", "lite"))
-    app = make_app(monkeypatch, tmp_path, patient(), args=("--no-avatars", "--skip-home"), tour_done=True)
+    app = make_app(monkeypatch, tmp_path, patient(), args=("--skip-home",), tour_done=True)
 
     def fast():
         if app.worker is not None:
@@ -72,8 +72,8 @@ def test_a_fast_pc_keeps_the_accurate_model(monkeypatch, tmp_path):
 
 def test_the_model_given_on_the_command_line_or_by_the_physio_is_never_changed(monkeypatch, tmp_path):
     monkeypatch.setattr(pose_detector, "installed_pose_model", installed("full", "lite"))
-    for args, fields in ((("--no-avatars", "--skip-home", "--model", "full"), {}),
-                         (("--no-avatars", "--skip-home"), {"pose_model": "full"})):
+    for args, fields in ((("--skip-home", "--model", "full"), {}),
+                         (("--skip-home",), {"pose_model": "full"})):
         app = make_app(monkeypatch, tmp_path, patient(), args=args, tour_done=True, **fields)
         steps = []
 
@@ -89,7 +89,7 @@ def test_the_model_given_on_the_command_line_or_by_the_physio_is_never_changed(m
 
 def test_without_the_fast_model_installed_nothing_changes(monkeypatch, tmp_path):
     monkeypatch.setattr(pose_detector, "installed_pose_model", installed("full"))
-    app = make_app(monkeypatch, tmp_path, patient(), args=("--no-avatars", "--skip-home"), tour_done=True)
+    app = make_app(monkeypatch, tmp_path, patient(), args=("--skip-home",), tour_done=True)
 
     def slow():
         if app.worker is not None:
@@ -102,7 +102,7 @@ def test_without_the_fast_model_installed_nothing_changes(monkeypatch, tmp_path)
 
 def test_the_physio_can_force_a_model_in_the_settings(monkeypatch, tmp_path):
     monkeypatch.setattr(pose_detector, "installed_pose_model", installed("full", "lite"))
-    app = make_app(monkeypatch, tmp_path, patient(), args=("--no-avatars", "--skip-home"), tour_done=True)
+    app = make_app(monkeypatch, tmp_path, patient(), args=("--skip-home",), tour_done=True)
     app.start()
     try:
         first = app.detector

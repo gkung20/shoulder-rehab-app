@@ -37,7 +37,7 @@ def test_the_express_tour_is_safety_the_arm_the_camera_and_start(tmp_path):
             break
         h.frame()
     assert seen[-1] == "S7.01"
-    assert not any(line.startswith(("S3.02", "S3.06", "S5.", "S6.")) for line in seen)  # no name, coach, screen, demo
+    assert not any(line.startswith(("S3.02", "S5.", "S6.")) for line in seen)  # no name, screen tour, demo
     assert {"S2.01", "S2.06", "S3.04", "S4.01", "S4.04"} <= set(seen)
     h.press("start")
     assert h.profile.tour_done  # the full tour stays in Help

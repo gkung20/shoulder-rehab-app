@@ -1,6 +1,6 @@
 """One analysis pipeline for camera, Streamlit and recorded video.
 
-FrameAnalysis is a presentation-neutral contract: the avatar can consume
+FrameAnalysis is a presentation-neutral contract: the screens and Willy can consume
 the same observed joints, phase, target and cue without influencing assessment.
 """
 from dataclasses import asdict, dataclass, field, replace
@@ -38,7 +38,6 @@ class FrameAnalysis:
     missing_metrics: tuple = ()
     angle_reference: str = "torso"
     world_landmarks: list = field(default_factory=list)  # Fresh estimated depth, optional for rendering.
-    hands: dict = field(default_factory=dict)  # Independent hand model; display only.
 
 
 def repetition_log(evaluation):

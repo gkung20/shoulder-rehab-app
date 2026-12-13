@@ -65,7 +65,6 @@ class SafetyConfig:
 class PerformanceConfig:
     pose_thread: bool = True      # camera and pose model in their own thread (the screen keeps its pace)
     auto_lite_fps: float = 15.0   # below this pose rate with the full model, switch to lite (0 = never)
-    hand_model: bool = False      # the optional hand model (display only); costs time on every frame
 
 
 @dataclass

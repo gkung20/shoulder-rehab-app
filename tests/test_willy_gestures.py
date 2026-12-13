@@ -56,7 +56,7 @@ def test_the_higher_the_target_the_higher_the_arm():
 
 def test_the_arm_reaches_the_zone_and_the_head_turns_toward_it():
     guide = WillyGuide()
-    side, angle, look = guide.point_at(center(TOUR_ZONES["view_button"]), WILLY_BOX)
+    side, angle, look = guide.point_at(center(TOUR_ZONES["details_button"]), WILLY_BOX)
     guide.perform("point", now=0.)
     pose = settle(guide, 0.)
     assert (side, look) == ("L", "L")

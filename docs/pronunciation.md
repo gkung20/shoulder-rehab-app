@@ -1,11 +1,11 @@
 # Pronunciation pass
 
-Every line Willy can say, read by its voice's phonemizer (Piper, espeak-ng), on 02 Dec 2026. Made by `python tools/pronunciation_check.py --report docs/pronunciation.md`; its first lines explain the flags. Respellings live in `assets/willy/pronounce.yaml` (spoken text only: the screen keeps the line as written). Listen to any line with `python tools/render_voices.py --only <ID>`.
+Every line Willy can say, read by its voice's phonemizer (Piper, espeak-ng), on 13 Dec 2026. Made by `python tools/pronunciation_check.py --report docs/pronunciation.md`; its first lines explain the flags. Respellings live in `assets/willy/pronounce.yaml` (spoken text only: the screen keeps the line as written). Listen to any line with `python tools/render_voices.py --only <ID>`.
 
 | Language | Voice | Texts read | Problems | Respelled | Numbers to listen to |
 | --- | --- | ---: | ---: | ---: | ---: |
-| en | en_US-ryan-medium | 247 | 0 | 0 | 23 |
-| fr | fr_FR-tom-medium | 251 | 0 | 6 | 23 |
+| en | en_US-ryan-medium | 242 | 0 | 0 | 23 |
+| fr | fr_FR-tom-medium | 246 | 0 | 2 | 23 |
 
 ## Problems
 
@@ -17,10 +17,6 @@ None.
 | --- | --- | --- | --- |
 | S1.01 fr | Bonjour ! Je suis Willy. | Bonjour ! Je suis Houili. | bɔ̃ʒˈuʁ! \| ʒə- syˌi wilˈi. |
 | S1.05 fr | C'est votre première visite : je vous propose une visite express, environ une minute. | C'est votre première visite : je vous propose une visite expresse, environ une minute. | sɛ votʁ pʁəmjˈɛʁ vizˈit: ʒə- vu pʁopˈɔz yn vizˈit ɛkspʁˈɛs, ɑ̃viʁˈɔ̃ yn minˈyt. |
-| S3.06 fr | Choisissez le coach qui vous montrera le mouvement. | Choisissez le kôtch qui vous montrera le mouvement. | ʃwazisˈe lə- kˈoːtʃ ki vu mɔ̃tʁəʁˈa lə- muvmˈɑ̃. |
-| S5.02 fr | En haut, les réglages que vous avez choisis : coach, bras et son. | En haut, les réglages que vous avez choisis : kôtch, bras et son. | ɑ̃ ˈo, le- ʁeɡlˈaʒ kə vuz avˈe ʃwazˈi: kˈoːtʃ, bʁˈaz e sˈɔ̃. |
-| S5.04 fr | À gauche, le coach montre le mouvement à votre rythme. | À gauche, le kôtch montre le mouvement à votre rythme. | a ɡˈoʃ, lə- kˈoːtʃ mˈɔ̃tʁ lə- muvmˈɑ̃ a votʁ ʁˈitm. |
-| S6.14 fr | Le coach, à gauche, le fera avec vous à chaque fois. | Le kôtch, à gauche, le fera avec vous à chaque fois. | lə- kˈoːtʃ, a ɡˈoʃ, lə- fəʁˈa avˌɛk vuz a ʃak fwˈa. |
 
 ## Numbers to listen to
 

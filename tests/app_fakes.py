@@ -126,7 +126,7 @@ class ScriptedWindow:
         self.closed = True
 
 
-def make_app(monkeypatch, tmp_path, window, args=("--no-avatars", "--no-hands"), calibration_sec=.6, **profile_fields):
+def make_app(monkeypatch, tmp_path, window, args=(), calibration_sec=.6, **profile_fields):
     """A desktop App with fake devices and a fake clock, and a saved profile with `profile_fields`."""
     monkeypatch.setenv("MOUVEMENT_DATA_DIR", str(tmp_path))
     profile = Profile.load()
