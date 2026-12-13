@@ -20,6 +20,16 @@ them instead of the harmonic weights and frames the view around the body:
 
     python tools/silhouette_frames/render_frames.py --body build/bodies/makehuman-female.json \
         --out assets/silhouette/makehuman-female
+
+--side (13 December 2026) renders the arm raised forward (flexion) for the camera beside the
+patient: the working arm hangs relaxed, then rises in the sagittal plane with the same girdle
+rhythm, and the body is seen side-on, facing the screen's left, that arm nearest the camera.
+The frames go in a side/ sub-folder of each body:
+
+    python tools/silhouette_frames/render_frames.py C:/Users/you/Desktop/body-1/Male-low.OBJ \
+        --side --out assets/silhouette/side
+    python tools/silhouette_frames/render_frames.py --body build/bodies/makehuman-male.json \
+        --side --out assets/silhouette/makehuman-male/side
 """
 import argparse
 import base64
@@ -159,6 +169,36 @@ def pose_vertices(vertices, arm, girdle, active_deg, other_deg=OTHER_ARM_DEG):
     return out
 
 
+def pose_flexion(vertices, arm, girdle, flexion_deg, other_deg=OTHER_ARM_DEG):
+    """Skin the body for an arm raised forward (flexion): the +x arm first hangs relaxed like the
+    other one, then rises about the lateral axis through the shoulder joint, toward the front (+Z);
+    the girdle lifts with the same 2:1 rhythm as in a lateral raise. The other arm hangs relaxed."""
+    out = vertices.astype(np.float64).copy()
+    side = np.where(vertices[:, 0] >= 0, 1., -1.)
+    phi = np.radians(SCAPULAR_PLANE_DEG)
+    _, hang = shoulder_angles(other_deg)
+    for s in (1., -1.):
+        m = side == s
+        joint = np.array([s * JOINT[0], JOINT[1], JOINT[2]])
+        axis = np.tile([-np.sin(phi), 0., s * np.cos(phi)], (m.sum(), 1))
+        out[m] = rodrigues(out[m], axis, np.radians(hang) * arm[m], joint)
+        if s < 0:
+            continue
+        lift, _ = shoulder_angles(flexion_deg)
+        axis = np.tile([-1., 0., 0.], (m.sum(), 1))   # a positive angle takes the hanging arm forward
+        out[m] = rodrigues(out[m], axis, np.radians(flexion_deg) * arm[m], joint)
+        axis = np.tile([0., 0., 1.], (m.sum(), 1))
+        out[m] = rodrigues(out[m], axis, np.radians(lift) * girdle[m], np.array(STERNO))
+    return out
+
+
+def side_on(points):
+    """Turn the body a quarter turn about the vertical: its +x side faces the camera (+Z) and its
+    front, which faced +Z, faces the screen's left (-X)."""
+    points = np.asarray(points)
+    return np.stack([-points[:, 2], points[:, 1], points[:, 0]], axis=1)
+
+
 class DeltaMush:
     """Delta mush (Mancewicz et al., 2014), the production fix for skinning creases.
 
@@ -211,7 +251,7 @@ class DeltaMush:
 
 
 SETUP = """
-window.setupBody = (data, W, H, view) => {
+window.setupBody = (data, W, H, view, light) => {
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; document.body.appendChild(canvas);
   const r = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true, preserveDrawingBuffer: true});
   r.setPixelRatio(1); r.setSize(W, H, false); r.setClearColor(0x000000, 0);
@@ -226,7 +266,7 @@ window.setupBody = (data, W, H, view) => {
                    gl_Position = projectionMatrix*mv; }`,
     fragmentShader: `varying vec3 vN; varying vec3 vV;
       void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
-        vec3 L = normalize(vec3(.35,.55,.75));
+        vec3 L = normalize(vec3(${light[0]},${light[1]},${light[2]}));
         float diff = clamp(.35 + .65*max(dot(n,L),0.), 0., 1.);
         float rim = pow(1. - abs(dot(n, normalize(vV))), 2.2);
         gl_FragColor = vec4(diff, rim, 0., 1.); }`,
@@ -273,6 +313,22 @@ def proportions(vertices, arm, posed_frames, hips_y=None):
     return {k: round(float(v), 3) for k, v in out.items()}
 
 
+def side_proportions(vertices, arm, posed_frames, hips_y):
+    """Side-on proportions in trunk lengths (shoulder joint to hip joint, vertically), the unit the
+    app can measure on a patient seen side-on: head and reach as for the front view; front: the
+    hand of the arm raised forward up to 100 deg, ahead of the shoulder; back: the body behind it."""
+    trunk = JOINT[1] - hips_y
+    pose = dict(zip(ANGLES, posed_frames))
+    shoulder_x = side_on(np.array([JOINT]))[0, 0]
+    hand = (arm > .98) & (vertices[:, 0] > 0)
+    out = {"head": (pose[0][:, 1].max() - JOINT[1]) / trunk,
+           "reach": (JOINT[1] - pose[0][hand, 1].min()) / trunk,
+           "front": max(shoulder_x - p[:, 0].min() for a, p in pose.items() if a <= 100) / trunk,
+           "back": max(p[:, 0].max() - shoulder_x for p in posed_frames) / trunk,
+           "trunk_cm": trunk}
+    return {k: round(float(v), 3) for k, v in out.items()}
+
+
 def framed_view(posed_frames, margin=4.):
     """The smallest view (whole cm) holding the body in every pose, with a margin."""
     points = np.concatenate([p[:, :2] for p in posed_frames])
@@ -289,6 +345,10 @@ def main():
     parser.add_argument("--joint", help="Override the shoulder joint, x,y,z in cm (for tuning)")
     parser.add_argument("--angles", help="Render only these angles, comma separated (for tuning)")
     parser.add_argument("--out", type=Path, help="Output folder (default: assets/silhouette)")
+    parser.add_argument("--side", action="store_true",
+                        help="The arm raised forward (flexion), seen side-on (camera beside the patient)")
+    parser.add_argument("--hips-y", type=float,
+                        help="Height of the hip joints in cm (default: the body's, or 1.14 shoulder widths below the shoulders)")
     args = parser.parse_args()
     global JOINT, ANGLES, OUT, VIEW
     if not args.obj and not args.body:
@@ -307,10 +367,19 @@ def main():
         vertices, faces = load_obj(args.obj)
         arm, girdle = skin_weights(vertices, faces)
     mush = DeltaMush(vertices, faces)
-    posed_frames = [mush(pose_vertices(vertices, arm, girdle, angle)).astype(np.float32) for angle in ANGLES]
-    if args.body:
-        VIEW = framed_view(posed_frames)
+    hips_y = args.hips_y
+    if args.body and hips_y is None:
         hips_y = json.loads(args.body.read_text(encoding="utf-8")).get("hips_y")
+    if args.side:
+        hips_y = JOINT[1] - 1.14 * 2 * JOINT[0] if hips_y is None else hips_y
+        posed_frames = [mush(pose_flexion(vertices, arm, girdle, angle)).astype(np.float32) for angle in ANGLES]
+        shown = [side_on(p).astype(np.float32) for p in posed_frames]
+        VIEW = framed_view(shown)
+    else:
+        posed_frames = [mush(pose_vertices(vertices, arm, girdle, angle)).astype(np.float32) for angle in ANGLES]
+        shown = posed_frames
+        if args.body:
+            VIEW = framed_view(posed_frames)
     data = {"positions": vertices.ravel().tolist(), "indices": faces.ravel().tolist()}
     x0, x1, y0, y1 = VIEW
     width, height = round((x1 - x0) * PX_PER_CM), round((y1 - y0) * PX_PER_CM)
@@ -324,12 +393,24 @@ def main():
         page.set_content("<html><body style='margin:0;background:transparent'></body></html>")
         page.add_script_tag(path=args.three) if args.three else page.add_script_tag(url=CDN)
         page.add_script_tag(content=SETUP)
-        page.evaluate("([d, w, h, v]) => setupBody(d, w, h, v)", [data, width, height, list(VIEW)])
-        for angle, posed in zip(ANGLES, posed_frames):
+        light = [-.35, .55, .75] if args.side else [.35, .55, .75]   # from the front of the body
+        page.evaluate("([d, w, h, v, l]) => setupBody(d, w, h, v, l)", [data, width, height, list(VIEW), light])
+        for angle, posed in zip(ANGLES, shown):
             url = page.evaluate("p => renderPositions(p)", posed.ravel().tolist())
             image = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGBA")
             image.save(OUT / f"arm_{angle:03d}.png", optimize=True)
         browser.close()
+    if args.side:
+        meta = {"size": [width, height], "angles": ANGLES, "view": "side", "facing": "L",
+                # The working shoulder joint, nearest the camera; the body faces the screen's left.
+                "shoulder": to_px(*side_on(np.array([JOINT]))[0, :2]),
+                # Its trunk length in pixels (shoulder joint to hip joint): the unit of the proportions.
+                "trunk": round((JOINT[1] - hips_y) * PX_PER_CM, 2), "source": SOURCE}
+        if 0 in ANGLES and any(a <= 100 for a in ANGLES):
+            meta["proportions"] = side_proportions(vertices, arm, shown, hips_y)
+        (OUT / "silhouette.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+        print(f"{len(ANGLES)} side frames, {width}x{height}, written to {OUT}")
+        return
     meta = {"size": [width, height], "angles": ANGLES,
             # Screen-left and screen-right shoulder joints (the body faces the viewer).
             "shoulders": [to_px(-JOINT[0], JOINT[1]), to_px(JOINT[0], JOINT[1])],

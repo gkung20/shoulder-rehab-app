@@ -42,9 +42,9 @@ from src import history_export, session_store
 from src.user_profile import data_dir
 from src.safety import SafetyMonitor
 from src.session_plan import SetTracker
-from src.session_processor import side_placement, FrameAnalysis, SessionProcessor
+from src.session_processor import FrameAnalysis, SessionProcessor
 from src import silhouette
-from src.silhouette import patient_alignment
+from src.silhouette import patient_alignment, side_alignment
 from src.willy import exercise_screen_side, shared_guide
 from src.willy_lines import shared_script
 from src.willy_tour import Moment, TOUR_ACTIONS, WillyDirector
@@ -524,8 +524,8 @@ class App:
             setter(self.profile.slow_speech)
 
     def silhouette_state(self):
-        """The silhouette toggle's state; None side-on (arm forward), where there is no silhouette."""
-        return None if self.processor.side_view else self.controls.silhouette
+        """The silhouette toggle's state (seen side-on for the arm forward, since 13 December)."""
+        return self.controls.silhouette
 
     def apply_silhouette_body(self):
         """Body of the guide silhouette chosen in the physio settings (Phase 11)."""
@@ -910,10 +910,11 @@ class App:
                 analysis.new_evaluation = None
         elif director.wants_tracking:
             # Camera setup of the tour: find the shoulders to check the placement, count nothing.
-            analysis = FrameAnalysis(self.now_sec, landmarks=landmarks or [], metrics={}, status=controls.mode.upper())
-            if self.processor.side_view:  # camera beside the patient: the side seen, no silhouette
-                alignment = side_placement(analysis.landmarks, result.world if result.detected else None, width,
-                                           height, self.processor.arm, self.config.filtering.min_landmark_visibility)
+            analysis = FrameAnalysis(self.now_sec, landmarks=landmarks or [], metrics={}, status=controls.mode.upper(),
+                                     world_landmarks=(result.world or []) if result.detected else [])
+            if self.processor.side_view:  # camera beside the patient: the side seen, then the side silhouette
+                alignment = side_alignment(analysis.landmarks, analysis.world_landmarks, width, height,
+                                           self.processor.arm, self.mirror, self.config.filtering.min_landmark_visibility)
             else:
                 alignment = patient_alignment(analysis.landmarks, width, height, self.mirror,
                                               side=exercise_screen_side(self.processor.arm, self.mirror))

@@ -160,21 +160,33 @@ S4.04:
   anim: point
   en: "See this blue shape? Stand so your upper body fits inside it."
   fr: "Vous voyez cette forme bleue ? Placez-vous pour que le haut de votre corps rentre dedans."
+  forward:  # the side silhouette, camera beside the patient (13 December)
+    en: "See this blue shape? Stand side-on so your upper body fits inside it."
+    fr: "Vous voyez cette forme bleue ? Placez-vous de profil pour que le haut de votre corps rentre dedans."
 S4.05:
   moment: Too far
   anim: point
   en: "Come a little closer."
   fr: "Approchez-vous un peu."
+  forward:  # side-on, "closer" alone could read as a step forward
+    en: "Come a little closer to the camera."
+    fr: "Approchez-vous un peu de la caméra."
 S4.06:
   moment: Too close
   anim: point
   en: "Take a small step back."
   fr: "Reculez d'un petit pas."
+  forward:  # side-on, a step back would move across the picture, not away from the camera
+    en: "Move a little further from the camera."
+    fr: "Éloignez-vous un peu de la caméra."
 S4.07:
   moment: Off to one side
   anim: point
   en: "Move a little to your {left / right}."
   fr: "Décalez-vous un peu vers votre {gauche / droite}."
+  forward:  # side-on, moving across the picture is a step forward or back
+    en: "Take a small step {forward / back}."
+    fr: "{Avancez / Reculez} d'un petit pas."
 S4.08:
   moment: Camera too high or low
   anim: point
@@ -201,12 +213,12 @@ S4.11:
 
 # --- Scenario 5: screen tour ------------------------------------------------------------
 S4.12:
-  moment: Camera beside the patient (arm forward), instead of the silhouette
+  moment: Camera beside the patient (arm forward), before the side silhouette
   anim: point
-  en: "Put the camera beside you, at shoulder height. I'll say when I see your side."
-  fr: "Posez la caméra à côté de vous, à hauteur d'épaule. Je vous dis quand je vois votre profil."
+  en: "Put the camera beside you, at shoulder height."
+  fr: "Posez la caméra à côté de vous, à hauteur d'épaule."
 S5.01:
-  moment: Avatar view opens, screen dims
+  moment: Session screen opens, screen dims
   anim: wave
   en: "Let me show you around the screen."
   fr: "Je vous fais visiter l'écran."

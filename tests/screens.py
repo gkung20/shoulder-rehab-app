@@ -16,6 +16,7 @@ import numpy as np
 from src import accessibility
 from src.config import ExerciseConfig
 from src.dashboard import _Painter, render_dashboard
+from src.exercises import get_exercise
 from src.home_screen import render_home
 from src.notice_screen import render_notice
 from src.pain_screen import PainCheck, render_pain
@@ -68,6 +69,7 @@ def screen_makers(language="fr", guide=None):
     guide = guide or WillyGuide()
     config = ExerciseConfig.from_yaml()
     processor = SessionProcessor(config)
+    side_on = SessionProcessor(config, exercise=get_exercise("flexion"))
     camera = np.full((480, 640, 3), 70, np.uint8)
     makers = [("home_offer", lambda: render_home(_home(language, False), guide, SIZE)),
               ("home_welcome", lambda: render_home(_home(language, True), guide, SIZE))]
@@ -102,6 +104,10 @@ def screen_makers(language="fr", guide=None):
                                                    compact=True))),
         ("full_rest", dashboard("paused", FrameAnalysis(1., metrics={}), full_camera=True, full_view=True,
                                 sets=sets, now=10.)),
+        # The arm forward with its side silhouette (13 Dec): the camera beside the patient.
+        ("dashboard_side", lambda: render_dashboard(camera, FrameAnalysis(1., metrics={}), side_on, mode="ready",
+                                                    output_size=SIZE, lang=language, willy=guide, cache=False,
+                                                    silhouette=True)),
     ]
     plan = Plan.from_config(config)
     for page in ("plan", "device"):

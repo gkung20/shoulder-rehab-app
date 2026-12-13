@@ -18,8 +18,8 @@ ouverture, Willy salue en anglais et en français, fait choisir la langue, puis
 propose d’abord la **visite express** (environ une minute) : règles de sécurité,
 bras à exercer, réglage de la caméra avec la silhouette, puis les trois premiers
 mouvements guidés. L’autre choix est la **visite complète** (environ 7 minutes) :
-règles de sécurité (jamais passées, même avec **Passer**), prénom facultatif, bras,
-coach et son, réglage de la caméra, tour de l’écran avec une zone éclairée à la
+règles de sécurité (jamais passées, même avec **Passer**), prénom facultatif, bras
+et son, réglage de la caméra, tour de l’écran avec une zone éclairée à la
 fois, que Willy montre du bras en tournant la tête vers elle (bouton **Retour**
 pour revoir la zone d’avant), démonstration du mouvement
 par Willy, puis les trois premiers mouvements guidés. Des points sous la bulle
@@ -42,7 +42,7 @@ Willy s’affiche aussi dans sa **bulle** : l’application reste utilisable son
   d’un coup ; `--only S1.01 E9` pour quelques-unes.
 - **Revoir la visite** (la visite complète) : bouton dans **Aide**, ou `python app_live_cv.py --tour`.
   `--skip-home` ouvre directement la séance (tests, démonstrations).
-- **Profil local** (langue, visite faite, prénom, bras, coach, son, jours de
+- **Profil local** (langue, visite faite, prénom, bras, son, jours de
   séance) : `%APPDATA%\Mouvement\profile.json` sous Windows. Aucune image ni mesure
   n’y est enregistrée. Supprimez ce fichier pour revoir la toute première ouverture.
 - **Voix anglaise** : `python models/download_models.py voice-en` (Piper
@@ -138,10 +138,12 @@ le patient). L'épaule, le coude et la hanche de ce côté doivent être visible
   coude plié sont suivis comme de face. La dérive hors du plan n'est pas visible de profil : elle n'est
   ni mesurée ni comptée comme une mesure manquante (vide dans l'export).
 - **Calibration** : de profil, bras détendu le long du corps (« De profil, gardez le bras au repos »).
-- **À l'écran** : pas de silhouette (elle est dessinée de face) ; Willy se met de profil pour suivre
-  le bras du patient et pour montrer l'exercice. La visite règle la caméra
-  avec la réplique S4.12 au lieu de la silhouette, et les répliques parlent du bras « devant vous »
-  (variantes `forward:` dans `assets/willy/lines.yaml`).
+- **À l'écran** : la silhouette (bouton **Silhouette** ou touche **G**) est vue **de profil** depuis
+  le 13 décembre : le corps tourné du côté où regarde le patient, le bras travaillé du côté de la
+  caméra, qui se lève devant lui (voir « Silhouette guide en vue caméra »). Willy se met de profil
+  pour suivre le bras du patient et pour montrer l'exercice. La visite fait poser la caméra
+  (réplique S4.12), puis montre la silhouette de profil, et les répliques parlent du bras « devant
+  vous » (variantes `forward:` dans `assets/willy/lines.yaml`).
 
 ## Résultats, historique et export pour le kiné
 
@@ -235,7 +237,20 @@ le contour devient **vert** (« Bonne position ») ou **orange** avec un conseil
 approchez-vous, reculez, décalez-vous vers la gauche/droite, montez ou baissez
 la caméra. Dans Streamlit : interrupteur **Silhouette guide** dans la barre
 latérale. Aide visuelle uniquement : la silhouette n’intervient ni dans le
-comptage ni dans l’évaluation.
+comptage ni dans l’évaluation. Pour **deux bras**, elle lève les deux bras.
+
+**Bras devant : la silhouette de profil (13 décembre).** Avec la caméra à côté du patient, la
+silhouette est vue de profil (`side/` dans le dossier de chaque corps, 33 poses de 0 à 160°) : le
+bras du côté de la caméra pend détendu, puis se lève devant le corps, l'épaule suivant le même
+rythme scapulo-huméral. Elle regarde du côté où le patient regarde (bras droit et vue miroir :
+vers la gauche de l'écran ; bras gauche : vers la droite), et se place un peu en arrière du
+milieu de l'image pour laisser la place au bras levé. De profil, on ne voit pas la largeur des
+épaules : la taille se mesure sur le tronc (épaule-hanche du côté de la caméra). Le contour vire
+au vert quand le patient est de profil, le bon bras du côté de la caméra, l'épaule, le coude et la
+hanche visibles, à la bonne place. Les conseils sont faits pour quelqu'un de profil :
+« Tournez-vous de côté », « Faites demi-tour », « Approchez-vous de la caméra » /
+« Éloignez-vous de la caméra » (un pas de côté pour lui), « Avancez d'un pas » / « Reculez d'un
+pas » (ce qui le déplace dans l'image), « Montez / Baissez un peu la caméra ».
 
 Les images de la silhouette (`assets/silhouette/`, 33 poses de 0 à 160°) sont
 pré-rendues depuis un modèle 3D de corps (`Male-low.OBJ`, non inclus dans le
@@ -262,6 +277,14 @@ git clone --depth 1 https://github.com/makehumancommunity/makehuman
 python tools/silhouette_frames/makehuman_body.py makehuman/makehuman/data --out build/bodies
 python tools/silhouette_frames/render_frames.py --body build/bodies/makehuman-female.json --out assets/silhouette/makehuman-female
 python tools/silhouette_frames/render_frames.py --body build/bodies/makehuman-male.json --out assets/silhouette/makehuman-male
+```
+
+Les poses de profil (bras devant) sortent du même outil avec `--side` :
+
+```powershell
+python tools/silhouette_frames/render_frames.py chemin/vers/Male-low.OBJ --side --out assets/silhouette/side
+python tools/silhouette_frames/render_frames.py --body build/bodies/makehuman-female.json --side --out assets/silhouette/makehuman-female/side
+python tools/silhouette_frames/render_frames.py --body build/bodies/makehuman-male.json --side --out assets/silhouette/makehuman-male/side
 ```
 
 ## Plein écran

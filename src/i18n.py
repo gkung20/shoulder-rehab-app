@@ -205,6 +205,12 @@ EN = {
     "Baissez un peu la caméra": "Lower the camera a little",
     "Montez un peu la caméra": "Raise the camera a little",
     "Bonne position": "Good position",
+    # Side silhouette (arm forward, camera beside the patient: src.silhouette.side_alignment)
+    "Tournez-vous de côté": "Turn sideways", "Faites demi-tour": "Turn around",
+    "Montrez l'épaule, le coude et la hanche": "Show your shoulder, elbow and hip",
+    "Approchez-vous de la caméra": "Come closer to the camera",
+    "Éloignez-vous de la caméra": "Move away from the camera",
+    "Avancez d'un pas": "Take a step forward", "Reculez d'un pas": "Take a step back",
     "Levez": "Raise",
 }
 

@@ -11,6 +11,11 @@ up with the silhouette's. It is a visual aid only: nothing here feeds counting o
 Half body: the abduction needs the head, shoulders, elbows and hips, not the legs, so the
 silhouette stops at the hands' reach and fills the picture from there to the head. The patient
 stands about a quarter closer to the screen than with the whole body (Marwane, 27 Nov).
+
+Side-on (arm forward, camera beside the patient, 13 Dec): each body also has frames seen in
+profile in a side/ sub-folder, the working arm nearest the camera rising forward. They are
+placed by the trunk (shoulder to hip), the length a side-on patient shows the camera, and turn
+to face the way the patient does.
 """
 from dataclasses import dataclass
 import json
@@ -74,6 +79,25 @@ class Proportions:
     @property
     def shoulder_y(self):
         return TOP + self.head * self.shoulder_width
+
+
+SIDE = "side"   # sub-folder of each body: the frames seen side-on (arm forward)
+
+
+@dataclass(frozen=True)
+class SideProportions:
+    """A body seen side-on, in trunk lengths: shoulder joint to hip joint, which a side-on patient
+    shows the camera (the shoulders overlap, so their width cannot be measured). The defaults are
+    the classic body's; side/silhouette.json stores each body's own."""
+    head: float = .774     # top of the head, above the shoulder joint
+    reach: float = 1.422   # fingertips of the hanging arm, below it: where the half body stops
+    front: float = 1.422   # hand of the arm raised forward (up to 100 deg), ahead of the shoulder
+    back: float = .206     # the back of the body, behind the shoulder
+
+    @classmethod
+    def from_meta(cls, meta):
+        values = meta.get("proportions") or {}
+        return cls(**{name: float(values[name]) for name in cls.__dataclass_fields__ if name in values})
 
 
 FILL = (176, 98, 10)      # BGR: deep blue body
@@ -144,17 +168,44 @@ def layout(width, height, side=None, body=None):
     return {"cx": cx, "sy": body.shoulder_y * height, "sw": sw}
 
 
-def half_body(channels, shoulders, reach_below=REACH_BELOW_SHOULDERS):
-    """Coverage faded out below the hands' reach, and the rows under it dropped."""
-    (lx, ly), (rx, ry) = shoulders
-    width = float(np.hypot(rx - lx, ry - ly))
-    reach = (ly + ry) / 2 + reach_below * width
+def side_facing(arm, mirror=True):
+    """The screen side a side-on patient faces, the working `arm` nearest the camera. In the raw
+    camera picture the right arm toward the camera means facing the picture's right; the mirror
+    view swaps it. (The opposite of `exercise_screen_side`, the side the arm shows from the front.)"""
+    return "L" if (arm == "right") == bool(mirror) else "R"
+
+
+def layout_side(width, height, facing="L", body=None):
+    """Ideal side-on position (arm forward): the shoulder joint's pixel and the trunk's length.
+
+    The half body fills the height as from the front (the head 5% below the top, the hanging
+    hand's reach at 98%), smaller if the body and the arm raised forward would not fit across.
+    Across, the two are centred together: the patient stands a little behind the middle of the
+    picture, with room in front of them for the arm. `facing` is the screen side they face.
+    """
+    body = body or _side_frames().proportions
+    trunk = (BOTTOM - TOP) * height / (body.head + body.reach)
+    trunk = min(trunk, width * (1 - 2 * EDGE) / (body.front + body.back))
+    ahead = (body.front - body.back) / 2 * trunk
+    return {"cx": width / 2 + (ahead if facing == "L" else -ahead), "sy": TOP * height + body.head * trunk,
+            "trunk": trunk}
+
+
+def _cut_below(channels, reach, fade):
+    """Coverage faded out over `fade` pixels above row `reach`, and the rows under it dropped."""
     rows = np.arange(channels.shape[0], dtype=np.float32)
-    t = np.clip((reach - rows) / (FADE * width), 0., 1.)
+    t = np.clip((reach - rows) / fade, 0., 1.)
     keep = t * t * (3 - 2 * t)  # smoothstep: a soft edge, not a hard cut
     out = channels[:int(np.ceil(reach)) + 1].copy()
     out[..., 2] = (out[..., 2] * keep[:len(out), None]).astype(np.uint8)
     return out
+
+
+def half_body(channels, shoulders, reach_below=REACH_BELOW_SHOULDERS):
+    """Coverage faded out below the hands' reach, and the rows under it dropped."""
+    (lx, ly), (rx, ry) = shoulders
+    width = float(np.hypot(rx - lx, ry - ly))
+    return _cut_below(channels, (ly + ry) / 2 + reach_below * width, FADE * width)
 
 
 def patient_alignment(landmarks, width, height, mirror=True, min_visibility=.5, side=None):
@@ -192,6 +243,72 @@ def patient_alignment(landmarks, width, height, mirror=True, min_visibility=.5, 
     return True, "Bonne position"  # no word that changes with the patient's gender
 
 
+# Side-on checks (src.session_processor.side_check) -> what the camera view shows.
+SIDE_PROBLEMS = {"side_on": "Tournez-vous de côté", "wrong_side": "Faites demi-tour",
+                 "show_side": "Montrez l'épaule, le coude et la hanche"}
+
+
+def side_alignment(landmarks, world_landmarks, width, height, arm, mirror=True, min_visibility=.5):
+    """Side-on (arm forward): compare the patient with the side silhouette; None when nobody is seen.
+
+    First the side-on checks (side-on, the working arm nearest the camera, its shoulder, elbow
+    and hip seen), then the place: the trunk's length against the silhouette's (too far, too
+    close), the shoulder across (a step forward or back: side-on, that moves the patient across
+    the picture) and up or down (the camera's height). Returns (is_aligned, advice) like
+    `patient_alignment`, the advice phrased for someone standing side-on.
+    """
+    from src.cues import Cue
+    from src.session_processor import SIDES, side_check
+    if not landmarks or len(landmarks) < 33:
+        return None
+    problem, _, elbow_ok = side_check(landmarks, world_landmarks, width, height, arm, min_visibility)
+    if problem is None and not elbow_ok:
+        problem = Cue.SHOW_SIDE
+    if problem is not None:
+        key = {Cue.SIDE_ON: "side_on", Cue.WRONG_SIDE: "wrong_side"}.get(problem, "show_side")
+        return False, SIDE_PROBLEMS[key]
+    shoulder, hip = (landmarks[i] for i in SIDES[arm][:2])
+    xs = [p.x * width for p in (shoulder, hip)]
+    if mirror:
+        xs = [width - x for x in xs]
+    trunk = math.hypot(xs[0] - xs[1], (shoulder.y - hip.y) * height)
+    facing = side_facing(arm, mirror)
+    ideal = layout_side(width, height, facing)
+    unit = ideal["trunk"]
+    scale, dx, dy = trunk / unit, (xs[0] - ideal["cx"]) / unit, (shoulder.y * height - ideal["sy"]) / unit
+    if scale < .78:
+        return False, "Approchez-vous de la caméra"
+    if scale > TOO_CLOSE:
+        return False, "Éloignez-vous de la caméra"
+    if abs(dx) > .3:
+        # Too far toward the side they face: a step back; toward their back: a step forward.
+        ahead = dx < 0 if facing == "L" else dx > 0
+        return False, "Reculez d'un pas" if ahead else "Avancez d'un pas"
+    if dy > HEIGHT_TOLERANCE:
+        return False, "Baissez un peu la caméra"
+    if dy < -HEIGHT_TOLERANCE:
+        return False, "Montez un peu la caméra"
+    return True, "Bonne position"
+
+
+def _placed(channels, scale, origin, width, height):
+    """The frame scaled, and the part of it that lands inside the video: (crop, its top-left)."""
+    scaled = cv2.resize(channels, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR)
+    x0, y0 = int(round(origin[0])), int(round(origin[1]))
+    fx0, fy0 = max(0, -x0), max(0, -y0)
+    fx1, fy1 = min(scaled.shape[1], width - x0), min(scaled.shape[0], height - y0)
+    crop = scaled[fy0:fy1, fx0:fx1] if fx1 > fx0 and fy1 > fy0 else scaled[:0, :0]
+    return crop, (x0 + fx0, y0 + fy0)
+
+
+def _read_frame(folder, angle):
+    """Stored channels (BGRA on disk) as (R = shading, G = rim, A = coverage)."""
+    rgba = cv2.imread(str(folder / f"arm_{angle:03d}.png"), cv2.IMREAD_UNCHANGED)
+    if rgba is None:
+        raise FileNotFoundError(f"Silhouette introuvable : arm_{angle:03d}.png")
+    return np.dstack([rgba[..., 2], rgba[..., 1], rgba[..., 3]])
+
+
 class _Frames:
     """3D body frames (assets/silhouette/), scaled once per video size and blended between 5° steps."""
 
@@ -209,12 +326,7 @@ class _Frames:
         if key not in self._cache:
             if len(self._cache) > 80:
                 self._cache.clear()
-            rgba = cv2.imread(str(self.dir / f"arm_{self.angles[index]:03d}.png"), cv2.IMREAD_UNCHANGED)
-            if rgba is None:
-                raise FileNotFoundError(f"Silhouette introuvable : arm_{self.angles[index]:03d}.png")
-            # Stored channels (BGRA on disk): R = shading, G = rim, A = coverage.
-            channels = half_body(np.dstack([rgba[..., 2], rgba[..., 1], rgba[..., 3]]), self.shoulders,
-                                 self.proportions.reach)
+            channels = half_body(_read_frame(self.dir, self.angles[index]), self.shoulders, self.proportions.reach)
             left, right = self.shoulders
             if side == "L":  # the frames raise the screen-right arm: mirror them
                 channels = channels[:, ::-1]
@@ -228,14 +340,7 @@ class _Frames:
             ideal = layout(width, height, side, self.proportions)
             scale = ideal["sw"] / max(1., float(np.hypot(*(np.subtract(right, left)))))
             mid = (np.add(left, right)) / 2 * scale
-            ox, oy = ideal["cx"] - mid[0], ideal["sy"] - mid[1]
-            scaled = cv2.resize(channels, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR)
-            # Keep only the part that lands inside the video.
-            x0, y0 = int(round(ox)), int(round(oy))
-            fx0, fy0 = max(0, -x0), max(0, -y0)
-            fx1, fy1 = min(scaled.shape[1], width - x0), min(scaled.shape[0], height - y0)
-            crop = scaled[fy0:fy1, fx0:fx1] if fx1 > fx0 and fy1 > fy0 else scaled[:0, :0]
-            self._cache[key] = (crop, (x0 + fx0, y0 + fy0))
+            self._cache[key] = _placed(channels, scale, (ideal["cx"] - mid[0], ideal["sy"] - mid[1]), width, height)
         return self._cache[key]
 
     def channels(self, width, height, side, angle):
@@ -252,7 +357,39 @@ class _Frames:
         return cv2.addWeighted(a, 1 - t, b, t, 0), at
 
 
+class _SideFrames(_Frames):
+    """Side-on frames (arm forward): the body faces the screen's left, the working arm nearest the
+    camera; flipped to face the right. Placed by the shoulder joint and the trunk's length."""
+
+    def __init__(self, asset_dir):
+        meta = json.loads((asset_dir / "silhouette.json").read_text(encoding="utf-8"))
+        self.angles = meta["angles"]
+        self.shoulder = tuple(float(v) for v in meta["shoulder"])
+        self.trunk = float(meta["trunk"])
+        self.dir = asset_dir
+        self.size = tuple(meta["size"])
+        self.proportions = SideProportions.from_meta(meta)
+        self._cache = {}
+
+    def _frame(self, index, width, height, facing):
+        key = (index, width, height, facing)
+        if key not in self._cache:
+            if len(self._cache) > 80:
+                self._cache.clear()
+            sx, sy = self.shoulder
+            channels = _cut_below(_read_frame(self.dir, self.angles[index]),
+                                  sy + self.proportions.reach * self.trunk, FADE * self.trunk)
+            if facing == "R":
+                channels, sx = np.ascontiguousarray(channels[:, ::-1]), self.size[0] - sx
+            ideal = layout_side(width, height, facing, self.proportions)
+            scale = ideal["trunk"] / self.trunk
+            self._cache[key] = _placed(channels, scale, (ideal["cx"] - sx * scale, ideal["sy"] - sy * scale),
+                                       width, height)
+        return self._cache[key]
+
+
 _FRAMES = None
+_SIDE_FRAMES = None
 _BODY = DEFAULT_BODY
 
 
@@ -261,13 +398,19 @@ def body_dir(name):
     return ASSET_DIR if name == DEFAULT_BODY else ASSET_DIR / name
 
 
+def side_dir(name):
+    """Side-on frames of a body (arm forward); the classic body's if it has none."""
+    folder = body_dir(name) / SIDE
+    return folder if (folder / "silhouette.json").is_file() else ASSET_DIR / SIDE
+
+
 def use_body(name):
     """Show this body from now on (physio setting); an unknown or missing body falls back to the classic one."""
-    global _BODY, _FRAMES
+    global _BODY, _FRAMES, _SIDE_FRAMES
     if name not in SILHOUETTE_BODIES or not (body_dir(name) / "silhouette.json").is_file():
         name = DEFAULT_BODY
     if name != _BODY:
-        _BODY, _FRAMES = name, None
+        _BODY, _FRAMES, _SIDE_FRAMES = name, None, None
     return _BODY
 
 
@@ -282,22 +425,32 @@ def _frames():
     return _FRAMES
 
 
-def silhouette_coverage(width, height, active_side, angle):
-    """Coverage (0..1, float32, full video size) of the 3D body at the ideal position."""
-    data, (x, y) = _frames().channels(width, height, active_side, angle)
+def _side_frames():
+    global _SIDE_FRAMES
+    if _SIDE_FRAMES is None:
+        _SIDE_FRAMES = _SideFrames(side_dir(_BODY))
+    return _SIDE_FRAMES
+
+
+def silhouette_coverage(width, height, active_side, angle, side_view=False):
+    """Coverage (0..1, float32, full video size) of the 3D body at the ideal position.
+
+    `side_view`: the body seen side-on (arm forward), `active_side` then being the side it faces."""
+    data, (x, y) = (_side_frames() if side_view else _frames()).channels(width, height, active_side, angle)
     out = np.zeros((height, width), np.float32)
     out[y:y + data.shape[0], x:x + data.shape[1]] = data[..., 2] / 255.
     return out
 
 
-def draw_silhouette(frame, angle, active_side, alignment=None, opacity=.30):
+def draw_silhouette(frame, angle, active_side, alignment=None, opacity=.30, side_view=False):
     """Blend the translucent 3D body into a BGR frame in place.
 
     Its body stays see-through (about 30%); the fresnel rim glows brighter in the
-    placement colour so the outline reads clearly over any background.
+    placement colour so the outline reads clearly over any background. `side_view`: the
+    body seen side-on (arm forward), facing the screen side `active_side`.
     """
     h, w = frame.shape[:2]
-    data, (x, y) = _frames().channels(w, h, active_side, max(5., angle))
+    data, (x, y) = (_side_frames() if side_view else _frames()).channels(w, h, active_side, max(5., angle))
     if data.size == 0:
         return frame
     full = (data.shape[1], data.shape[0])
@@ -323,8 +476,15 @@ def silhouette_frame(video, analysis, mode, processor, mirror, guide, now=None):
     target = (abduction.target_min_deg + abduction.target_max_deg) / 2
     angle, instruction = guide.step(target, processor.config.timing.min_hold_time_sec)
     h, w = video.shape[:2]
-    side = exercise_screen_side(processor.arm, mirror)
-    alignment = patient_alignment(getattr(analysis, "landmarks", None), w, h, mirror, side=side)
-    draw_silhouette(video, angle, side, alignment)
+    landmarks = getattr(analysis, "landmarks", None)
+    if getattr(processor, "side_view", False):  # camera beside the patient (arm forward): seen side-on
+        filtering = getattr(getattr(processor, "config", None), "filtering", None)
+        alignment = side_alignment(landmarks, getattr(analysis, "world_landmarks", None), w, h, processor.arm,
+                                   mirror, getattr(filtering, "min_landmark_visibility", .5))
+        draw_silhouette(video, angle, side_facing(processor.arm, mirror), alignment, side_view=True)
+    else:
+        side = exercise_screen_side(processor.arm, mirror)
+        alignment = patient_alignment(landmarks, w, h, mirror, side=side)
+        draw_silhouette(video, angle, side, alignment)
     placement = "Placez-vous dans la silhouette" if alignment is None else alignment[1]
     return instruction, placement, alignment

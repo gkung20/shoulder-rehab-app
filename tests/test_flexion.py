@@ -5,11 +5,12 @@ import numpy as np
 import pytest
 
 from src.config import ExerciseConfig
-from src.cues import Cue, LINES, SETUP, text as cue_text
+from src.cues import Cue, LINES, SETUP
 from src.exercises import get_exercise, load_exercises
 from src.geometry import PoseLandmarkIndex as I
-from src.session_processor import SessionProcessor, repetition_log, side_placement
-from src.synthetic_pose import Point2D, body, rep_angles, side_body
+from src.session_processor import SessionProcessor, repetition_log
+from src.silhouette import layout_side, side_alignment, side_facing, silhouette_coverage
+from src.synthetic_pose import TRUNK, Point2D, body, rep_angles, side_body
 from src.user_profile import Plan
 from src.willy import ANCHORS, SIDE_ANCHORS, WillyGuide
 from src.willy_lines import WillyScript
@@ -51,6 +52,27 @@ def with_point(pose, index, dy=0., visibility=None):
     p = pts[index]
     pts[index] = Point2D(p.x, p.y + dy, p.visibility if visibility is None else visibility)
     return pts, world
+
+
+def placed(angle=0., arm="right", mirror=True, **pose):
+    """A side-on patient standing where the side silhouette wants them (the working arm nearest
+    the camera, facing that way in the raw picture), seen by a WIDTH x HEIGHT camera."""
+    ideal = layout_side(WIDTH, HEIGHT, side_facing(arm, mirror))
+    x = ideal["cx"] / WIDTH
+    raw_x = 1 - x if mirror else x
+    return side_body(angle, arm, facing=arm, center=raw_x * WIDTH / HEIGHT,
+                     shift_y=ideal["sy"] / HEIGHT - (.7 - TRUNK), **pose)
+
+
+def moved(pose, arm="right", scale=1., dx=0., dy=0.):
+    """The same patient scaled about the working shoulder (nearer or further) and moved by
+    (dx, dy) trunk lengths of the ideal place, in raw picture pixels."""
+    pts, world = pose
+    shoulder = pts[I.RIGHT_SHOULDER if arm == "right" else I.LEFT_SHOULDER]
+    unit = layout_side(WIDTH, HEIGHT)["trunk"]
+    sx, sy = shoulder.x * WIDTH, shoulder.y * HEIGHT
+    return [Point2D((sx + (p.x * WIDTH - sx) * scale + dx * unit) / WIDTH,
+                    (sy + (p.y * HEIGHT - sy) * scale + dy * unit) / HEIGHT, p.visibility) for p in pts], world
 
 
 # ------------------------------------------------------------------ the exercise and its counting
@@ -132,14 +154,50 @@ def test_a_hidden_side_or_elbow_is_asked_for():
     assert frames[-1].status == "POSITION A AJUSTER" and frames[-1].cue.code == Cue.SHOW_SIDE
 
 
-def test_the_tours_placement_check_reads_the_side_seen():
-    assert side_placement([], None, WIDTH, HEIGHT, "right") is None
-    assert side_placement(*side_body(0.), WIDTH, HEIGHT, "right") == (True, "Bonne position")
-    assert side_placement(*side_body(0., arm="left", facing="left"), WIDTH, HEIGHT, "left") == (True, "Bonne position")
-    assert side_placement(*body(0, 0), WIDTH, HEIGHT, "right") == (False, cue_text(Cue.SIDE_ON))
-    assert side_placement(*side_body(0., arm="left"), WIDTH, HEIGHT, "right") == (False, cue_text(Cue.WRONG_SIDE))
-    no_elbow = with_point(side_body(0.), I.RIGHT_ELBOW, visibility=.1)
-    assert side_placement(*no_elbow, WIDTH, HEIGHT, "right") == (False, cue_text(Cue.SHOW_SIDE))
+def test_the_side_silhouette_first_checks_the_side_seen():
+    assert side_alignment([], None, WIDTH, HEIGHT, "right") is None
+    assert side_alignment(*placed(), WIDTH, HEIGHT, "right") == (True, "Bonne position")
+    assert side_alignment(*placed(arm="left"), WIDTH, HEIGHT, "left") == (True, "Bonne position")
+    assert side_alignment(*body(0, 0), WIDTH, HEIGHT, "right") == (False, "Tournez-vous de côté")
+    assert side_alignment(*placed(arm="left"), WIDTH, HEIGHT, "right") == (False, "Faites demi-tour")
+    no_elbow = with_point(placed(), I.RIGHT_ELBOW, visibility=.1)
+    assert side_alignment(*no_elbow, WIDTH, HEIGHT, "right") == (False, "Montrez l'épaule, le coude et la hanche")
+    # Without the estimated depth, the near side is told by its visibility (the far side is hidden).
+    assert side_alignment(placed()[0], None, WIDTH, HEIGHT, "right") == (True, "Bonne position")
+
+
+@pytest.mark.parametrize("arm, mirror", [("right", True), ("left", True), ("right", False)])
+def test_the_side_silhouette_says_where_to_stand_side_on(arm, mirror):
+    pose = placed(arm=arm, mirror=mirror)
+    check = lambda **move: side_alignment(*moved(pose, arm, **move), WIDTH, HEIGHT, arm, mirror)  # noqa: E731
+    assert check() == (True, "Bonne position")
+    assert check(scale=.65) == (False, "Approchez-vous de la caméra")
+    assert check(scale=1.3) == (False, "Éloignez-vous de la caméra")
+    # Across the picture is a step forward or back: moved toward where they face, they are too far ahead.
+    toward_face = 1 if arm == "right" else -1  # in the raw picture, the near arm's side is where they face
+    assert check(dx=.5 * toward_face) == (False, "Reculez d'un pas")
+    assert check(dx=-.5 * toward_face) == (False, "Avancez d'un pas")
+    assert check(dy=.34) == (False, "Baissez un peu la caméra")  # (any lower, the hip leaves the picture)
+    assert check(dy=-.34) == (False, "Montez un peu la caméra")
+
+
+def test_the_side_silhouette_stands_behind_the_middle_with_room_for_the_arm():
+    left, right = layout_side(1280, 720, "L"), layout_side(1280, 720, "R")
+    assert left["cx"] > 640 and right["cx"] == pytest.approx(1280 - left["cx"]) and left["sy"] == right["sy"]
+    assert side_facing("right", mirror=True) == "L" and side_facing("left", mirror=True) == "R"
+    assert side_facing("right", mirror=False) == "R"
+    for width, height in ((1280, 720), (640, 480), (480, 640)):
+        for facing in ("L", "R"):
+            ideal = layout_side(width, height, facing)
+            unit = ideal["trunk"]
+            rest, raised = (silhouette_coverage(width, height, facing, angle, side_view=True) for angle in (0., 90.))
+            # In front of the shoulder, at its height: nothing at rest, the arm once raised forward.
+            band = slice(int(ideal["sy"] - .12 * unit), int(ideal["sy"] + .12 * unit))
+            ahead = (slice(0, int(ideal["cx"] - .5 * unit)) if facing == "L"
+                     else slice(int(ideal["cx"] + .5 * unit), width))
+            assert rest[band, ahead].max() < .05 and raised[band, ahead].mean() > .15, (width, height, facing)
+            columns = np.flatnonzero(raised.max(axis=0) > .5)
+            assert columns.min() > 0 and columns.max() < width - 1  # the raised arm stays in the picture
 
 
 def test_the_side_on_cues_are_setup_cues_with_their_own_lines():
@@ -266,10 +324,21 @@ def test_the_guidance_speaks_of_the_arm_forward_and_of_turning():
     assert patient_guidance(facing, "running", one_arm)[0] == "Ajustez le cadrage"
 
 
-def test_the_screen_has_no_silhouette_side_on():
+def test_the_screen_shows_the_side_silhouette():
+    from src.dashboard import render_dashboard
     from src.patient_controls import patient_buttons
+    from src.session_processor import FrameAnalysis
+    assert "silhouette" in [b.action for b in patient_buttons(silhouette=False)]
     assert "silhouette" not in [b.action for b in patient_buttons(silhouette=None)]
-    assert "silhouette" in [b.action for b in patient_buttons(silhouette=True)]
+    camera = np.full((HEIGHT, WIDTH, 3), 70, np.uint8)
+    processor = flexion_processor()
+    drawn = {}
+    for on in (False, True):
+        image = render_dashboard(camera.copy(), FrameAnalysis(1., metrics={}), processor, mode="ready",
+                                 output_size=(1280, 840), willy=WillyGuide(), cache=False, silhouette=on)
+        image = image[0] if isinstance(image, tuple) else image
+        drawn[on] = int(((image[..., 0].astype(int) - image[..., 2].astype(int)) > 60).sum())
+    assert drawn[True] > drawn[False] + 5000
 
 
 # ------------------------------------------------------------------ the physio's choice, results, history
@@ -322,7 +391,7 @@ def test_the_app_runs_a_flexion_session_from_the_physios_choice(monkeypatch, tmp
     window = ScriptedWindow(patient)
     app = make_app(monkeypatch, tmp_path, window, language="en", tour_done=True, plan=plan, exercise="flexion")
     assert app.exercise.id == "flexion" and app.processor.side_view and shared_script().variant == "forward"
-    assert app.silhouette_state() is None
+    assert app.silhouette_state() is False  # offered side-on too, off until the patient turns it on
     assert app.run() == 0
     assert app.processor.rules_engine.session.total_repetitions == 2
     assert [r["exercise"] for r in app.exercise_sessions()] == ["flexion"]
@@ -342,17 +411,26 @@ def test_the_tour_sets_the_camera_up_beside_the_patient(tmp_path):
     h.frame()  # the director knows the session (and its side view) from the frames
     d._start(d._camera_setup())
     h.frame()
-    assert h.line == "S4.01" and d.want_silhouette is False and d.allowed == ()
+    assert h.line == "S4.01" and d.want_silhouette is True and d.allowed == ("silhouette",)
     h.until("S4.02")
     assert h.text == "Placez-vous de profil, à 2 mètres environ, le bras et la hanche bien visibles."
     h.until("S4.12")
-    assert d.wants_tracking
-    h.alignment = side_placement(*body(0, 0), WIDTH, HEIGHT, "right")
+    assert h.text == "Posez la caméra à côté de vous, à hauteur d'épaule." and not d.wants_tracking
+    h.until("S4.04")  # the side silhouette shows where to stand
+    assert d.wants_tracking and h.text == ("Vous voyez cette forme bleue ? Placez-vous de profil pour que le haut "
+                                           "de votre corps rentre dedans.")
+    h.alignment = side_alignment(*body(0, 0), WIDTH, HEIGHT, "right")
     h.until("E3.11", seconds=8)
     assert h.text == "Tournez-vous de côté : la caméra doit vous voir de profil."
-    h.alignment = side_placement(*side_body(0., arm="left"), WIDTH, HEIGHT, "right")
+    h.alignment = side_alignment(*placed(arm="left"), WIDTH, HEIGHT, "right")
     h.until("E3.12", seconds=8)
-    h.alignment = side_placement(*side_body(0.), WIDTH, HEIGHT, "right")
+    h.alignment = side_alignment(*moved(placed(), scale=1.3), WIDTH, HEIGHT, "right")
+    h.until("S4.06", seconds=8)
+    assert h.text == "Éloignez-vous un peu de la caméra."
+    h.alignment = side_alignment(*moved(placed(), dx=.5), WIDTH, HEIGHT, "right")
+    h.until("S4.07", seconds=8)
+    assert h.text == "Reculez d'un petit pas."
+    h.alignment = side_alignment(*placed(), WIDTH, HEIGHT, "right")
     h.until("S4.09", seconds=8)
-    h.run(4)
-    assert not d.wants_tracking and h.line != "S4.10"  # no silhouette button to show side-on
+    h.until("S4.10")  # the silhouette's button, side-on too
+    assert not d.wants_tracking

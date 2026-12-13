@@ -17,7 +17,7 @@ from src.geometry import (
     calculate_shoulder_shrug, calculate_anterior_drift_angle, calculate_distance_2d,
     calculate_shoulder_reference_angle,
 )
-from src.cues import Cue, text as cue_text
+from src.cues import Cue
 from src.exercises import get_exercise
 from src.rules_engine import RulesEngine, LiveFeedback, FeedbackLevel, RepetitionEvaluation, cue_feedback
 from src.smoothing import MultiMetricSmoother
@@ -114,17 +114,6 @@ def side_check(landmarks, world_landmarks, width, height, arm, min_visibility):
     if not side_ok or not nearest_camera(landmarks, world_landmarks, sh, far_sh):
         return Cue.WRONG_SIDE, side_ok, elbow_ok       # the other arm is the one the camera sees
     return None, side_ok, elbow_ok
-
-
-def side_placement(landmarks, world_landmarks, width, height, arm, min_visibility=.5):
-    """The tour's camera setup, side-on: (well placed, advice) like silhouette.patient_alignment,
-    or None when nobody is seen."""
-    if not landmarks or len(landmarks) < 33:
-        return None
-    problem, _, elbow_ok = side_check(landmarks, world_landmarks, width, height, arm, min_visibility)
-    if problem is None and not elbow_ok:
-        problem = Cue.SHOW_SIDE
-    return (True, "Bonne position") if problem is None else (False, cue_text(problem))
 
 
 def shoulder_line_tilt(left, right):

@@ -33,7 +33,7 @@ le comptage ou l’évaluation.
 | --- | --- |
 | `assets/willy/lines.yaml` | Toutes les répliques, anglais et français, par ID (S1.01 à S8.14, E1 à E7) |
 | `assets/willy/lines.yaml` (`both:`) | Pour l’exercice à deux bras, 27 répliques ont une variante qui parle « des bras » ; l’app la choisit (`shared_script().variant = "both"`) |
-| `assets/willy/lines.yaml` (`forward:`) | Pour le bras devant, 15 répliques ont une variante « devant vous » / « de profil » (`variant = "forward"`) ; E3.11 à E3.14 et S4.12 sont propres à la caméra à côté |
+| `assets/willy/lines.yaml` (`forward:`) | Pour le bras devant, 19 répliques ont une variante « devant vous » / « de profil » (`variant = "forward"`), dont S4.04 à S4.07 pour se placer dans la silhouette de profil (13 décembre : « de la caméra », « un pas en avant / en arrière ») ; E3.11 à E3.14 et S4.12 sont propres à la caméra à côté |
 | `assets/willy/pronounce.yaml` | Réécritures pour la voix seule (« Willy » à la française, unités, symboles) ; l’écran garde la réplique |
 | `src/willy_lines.py` | Lit les répliques, remplit `{n}`, `{name}`, `{tip}`, `{droit / gauche}`, singulier |
 | `src/willy_tour.py` | Le « metteur en scène » : visite guidée (scénarios 1 à 7), répliques uniques du scénario 8, lignes du quotidien |

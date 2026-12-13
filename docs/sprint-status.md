@@ -29,7 +29,7 @@ Updated after every phase.
 | 9 Willy polish | done | mouth follows the voice, points and looks at each zone, idle variety, pronunciation pass, express tour, chattiness |
 | 10 More for patients | done | both arms sideways, arm forward with the camera at the side (2 Dec), accessibility page, week dots and badges; 10.4 not chosen |
 | 11 New silhouette body | done, waiting for approval | half-body framing (Marwane, 27 Nov); CC0 MakeHuman bodies (woman, man) in the physio settings, the current body stays the default; before/after sheet sent |
-| After the sprint (13 Dec) | done | 3D coach and patient figure removed (Marwane); full-screen camera with Willy, the guidance and the count |
+| After the sprint (13 Dec) | done | 3D coach and patient figure removed (Marwane); full-screen camera with Willy, the guidance and the count; side silhouette for the arm forward |
 
 ## Desktop folder
 
@@ -37,7 +37,7 @@ Updated after every phase.
 - Installed there: `pose_landmarker_full.task`, `pose_landmarker_lite.task`, `hand_landmarker.task`,
   `fr_FR-tom-medium` and `en_US-ryan-medium`. Python 3.13 on Windows (see `constraints-windows-py313.txt`).
 - No shell on the PC this run, so files are synced by copying.
-- Last synced: the full-screen camera, 13 Dec (the commit that adds this line); updated after each phase.
+- Last synced: the side silhouette for the arm forward, 13 Dec (the commit that adds this line); updated after each phase.
 
 ## Baseline (before)
 
@@ -208,7 +208,7 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
   Drift out of the plane cannot be seen side-on: it is not measured and not counted as a missing
   measure (`state_machine.unmeasured`; blank in the logs and the export). No silhouette side-on (it
   is drawn facing the camera): the tour checks the side seen instead (S4.12, then the E3.11-13
-  advice) and skips the silhouette button. Willy got 27 side-on layers rendered with the sprite
+  advice) and skips the silhouette button. (Since 13 December there is one: see below.) Willy got 27 side-on layers rendered with the sprite
   tool (headless Chrome worked), with his own anchor points for the demo's circles; the 3D coach
   and the patient's figure turn a quarter and raise the arm forward (side-on the figure shows the
   measured angle: two overlapping shoulders cannot be retargeted). 15 lines got a `forward:`
@@ -291,9 +291,31 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
   screen (their spotlights and panels are laid out for it); the end of a session leaves the full
   screen. Panels are dark and 76 % opaque, so white text stays above 7:1 even over a white wall;
   the accessibility tests draw the new view too (large text, high contrast, English).
+- 13 Dec, Marwane: "when i tried the other 2 movements there is no silhouette". Both arms already had
+  one (off at each start, like the others: button or G). The arm forward now has a side silhouette:
+  `render_frames.py --side` poses each body (classic, MakeHuman woman and man) with the working
+  arm hanging relaxed, then rising forward about the shoulder's lateral axis with the same girdle
+  rhythm, and turns it a quarter so that arm is nearest the camera (33 frames, 0-160 deg, in a
+  `side/` folder per body). The app turns it to face the way the patient faces (right arm and the
+  mirror view: the screen's left) and places it by the trunk, shoulder to hip, the length a side-on
+  patient shows the camera; the half body fills the height as from the front, and the body and the
+  raised arm are centred together, so the patient stands a little behind the middle. Its check
+  (`side_alignment`) takes the side-on checks first (`side_check`: side-on, the working arm nearest
+  the camera, shoulder, elbow and hip seen), then the place, with advice for someone side-on: a
+  step toward or away from the camera is a step to their side, and moving across the picture is a
+  step forward or back (Willy's `forward:` wordings of S4.04-S4.07). The tour now shows it after
+  S4.12 (which lost "I'll say when I see your side") and points at its button (S4.10) side-on too;
+  `side_placement` is replaced by `side_alignment`. Same bodies and licences as the front frames.
 
 ## To test on the PC
 
+- After the side silhouette (13 Dec): Réglages kiné (0000) → Exercice: "Bras devant", save. Put the
+  camera beside you at shoulder height, stand side-on with the chosen arm toward it, and press
+  "Silhouette" (or G). The blue body should be in profile, facing the way you face, and raise its
+  arm in front of it. Step into it: the outline turns green when you match it, and orange with
+  advice otherwise (try a step toward the camera, and a step forward). Try the left arm too (the
+  silhouette faces the other way), and the "Nouvelle, femme / homme" bodies. Then "Deux bras": the
+  silhouette (G) raises both arms.
 - After the full-screen camera (13 Dec): on the session screen, press "Plein écran" (or F). The
   camera should fill the screen, with Willy in the bottom-left corner, the message beside him, the
   count in the top-right corner, and Commencer (then Faire une pause, Terminer, J'ai mal) and Écran
