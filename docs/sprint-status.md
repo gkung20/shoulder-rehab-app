@@ -12,6 +12,11 @@ Updated after every phase.
   option, **arm forward (shoulder flexion) with the camera beside the patient**, as a third
   exercise. Darija (10.4) stays out.
 - Physio settings: **default PIN 0000**, changeable in settings.
+- 18 Dec 2026: Marwane approved a Phase 11 body: **`makehuman-male` (CC0 1.0) is now the default**
+  silhouette; the classic body stays selectable until its frames are deleted (B5 in licences.md).
+  His other changes of that day (gentle reps after "J'ai mal", overhead flexion clamp, caches) are in
+  their own commit. One of them was not kept: counting a peak up to `overshoot_warn_deg` (110) as
+  inside the target. `target_max_deg` is the physio's limit, so a rep above it is still reported.
 
 ## Progress
 

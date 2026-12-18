@@ -185,11 +185,10 @@ class RulesEngine:
                 category=ERR_INSUFFICIENT_ROM,
                 detail=f"Amplitude insuffisante : {rep.peak_abduction_deg:.1f} deg (cible : >={self.config.abduction.target_min_deg:.0f} deg)",
             ))
-        elif rep.peak_abduction_deg > max(self.config.abduction.target_max_deg, self.config.abduction.overshoot_warn_deg):
-            limit = max(self.config.abduction.target_max_deg, self.config.abduction.overshoot_warn_deg)
+        elif rep.peak_abduction_deg > self.config.abduction.target_max_deg:
             errors.append(ClinicalError(
                 category=ERR_OVERSHOOT_ROM,
-                detail=f"Elevation hors cible : {rep.peak_abduction_deg:.1f} deg (limite haute : {limit:.0f} deg)",
+                detail=f"Elevation hors cible : {rep.peak_abduction_deg:.1f} deg (cible max : {self.config.abduction.target_max_deg:.0f} deg)",
             ))
 
         # 2. Shoulder Shrug Compensation

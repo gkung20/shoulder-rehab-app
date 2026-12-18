@@ -236,10 +236,11 @@ def test_live_feedback_cues(test_engine):
     assert "maintenez" in fb_hold.message.lower()
 
 
-def test_overshoot_uses_overshoot_warn_deg_consistently(test_engine):
-    """A small peak just above target_max_deg (100.6°) stays consistent with live overshoot_warn_deg (110°)."""
+def test_a_peak_above_the_physios_upper_target_is_flagged_even_below_the_live_warning(test_engine):
+    """target_max_deg (100) is the physio's limit: a rep that peaks above it is reported after the
+    movement, even when the live warning (overshoot_warn_deg, 110) has not fired."""
     just_over = RepetitionMetrics(1, "right", 100.6, True, 2.0, 1.0, 2.0, 5.0, 2.0, 0.02, 175.0)
-    assert test_engine.evaluate_repetition(just_over).is_correct is True
-    too_high = RepetitionMetrics(2, "right", 112.0, True, 2.0, 1.0, 2.0, 5.0, 2.0, 0.02, 175.0)
-    result = test_engine.evaluate_repetition(too_high)
+    result = test_engine.evaluate_repetition(just_over)
     assert result.is_correct is False and any("Elevation" in r for r in result.reasons)
+    inside = RepetitionMetrics(2, "right", 99.0, True, 2.0, 1.0, 2.0, 5.0, 2.0, 0.02, 175.0)
+    assert test_engine.evaluate_repetition(inside).is_correct is True
