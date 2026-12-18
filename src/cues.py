@@ -129,10 +129,12 @@ LINES = {
     Cue.WRONG_SIDE: "E3.12",
     Cue.SHOW_SIDE: "E3.13",
     Cue.CAL_SHOW_SIDE_REST: "E3.14",
+    Cue.CAL_DONE: "E3.15",
+    Cue.CAL_DONE_TIGHT: "E3.16",
 }
 
 # Screen-only codes, listed so a test can check that every code was considered.
-SCREEN_ONLY = frozenset({Cue.CONTINUE, Cue.CAL_REQUIRED, Cue.CAL_DONE, Cue.CAL_DONE_TIGHT})
+SCREEN_ONLY = frozenset({Cue.CONTINUE, Cue.CAL_REQUIRED})
 
 # Setting up in front of the camera: essential mode says one setup line per session the
 # first time one of these shows (the same messages the old text test caught).

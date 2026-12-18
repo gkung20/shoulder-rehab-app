@@ -82,6 +82,8 @@ EN = {
     # Body of the guide silhouette (Phase 11, src.physio_settings.SILHOUETTE_LABELS)
     "Corps de la silhouette": "Silhouette body", "Actuelle": "Current",
     "Nouvelle, femme": "New, woman", "Nouvelle, homme": "New, man",
+    "Femme (Rose)": "Woman (Pink)", "Homme (Bleu)": "Man (Blue)",
+    "Silhouette : Femme": "Silhouette: Woman", "Silhouette : Homme": "Silhouette: Man",
     # Guidance for the both-arm exercise (src.dashboard.BOTH_ARMS_TEXT)
     "Gardez les deux épaules et les deux coudes visibles, puis commencez.":
         "Keep both shoulders and both elbows in view, then start.",
@@ -99,6 +101,10 @@ EN = {
         "Gently raise both arms out to the sides to start the movement.",
     "Levez, maintenez, puis ramenez les bras au repos.": "Raise, hold, then bring your arms back to rest.",
     # Guidance for the arm raised forward, camera beside the patient (src.dashboard.FORWARD_TEXT)
+    "Mettez-vous de profil, le bras travaillé vers la caméra. Un léger biais vers l'écran fonctionne.":
+        "Turn side-on, working shoulder toward the camera. Angling slightly toward the screen works.",
+    "Replacez votre épaule, votre coude et votre tête côté caméra dans l’image.":
+        "Bring your shoulder, elbow and head on the camera's side back into view.",
     "Mettez-vous de profil, le bras travaillé du côté de la caméra. Choisissez votre bras, puis commencez.":
         "Stand side-on, your working arm nearest the camera. Choose your arm, then start.",
     "Replacez l’épaule, le coude et la hanche du côté de la caméra dans l’image.":
@@ -174,6 +180,34 @@ EN = {
     "Le mouvement sera compté au retour au repos.": "The movement counts when your arm is back at rest.",
     "À votre rythme": "At your own pace",
     "Levez doucement le bras sur le côté pour commencer le mouvement.": "Gently raise your arm to the side to start.",
+    "Montez dans la zone": "Lift into target zone",
+    "Montez doucement jusqu'à la zone verte sur la silhouette.": "Raise gently into the green slice on the silhouette.",
+    "Levez doucement jusqu'à la zone verte sur la silhouette.": "Raise gently into the green slice on the silhouette.",
+    "Zone atteinte ! Tenez": "Target reached! Hold",
+    "Gardez le bras dans la zone colorée un court instant.": "Keep your arm inside the colored slice for a moment.",
+    "Tenu ! Redescendez": "Hold done! Lower arm",
+    "Ramenez le bras tout en bas pour compter le mouvement.": "Bring your arm all the way down to count the rep.",
+    "Redescendez tout en bas": "Lower all the way down",
+    "Revenez doucement au repos pour valider la répétition.": "Return smoothly to rest so the repetition counts.",
+    "Montrez vos hanches pour valider chaque mouvement.": "Show your hips so every movement can be counted.",
+    "CADRAGE SERRÉ": "TIGHT FRAMING",
+    "Calibrage en cours": "Calibrating...",
+    "Calibrage en cours, restez immobile : l'exercice démarre tout seul.": "Calibrating now, stay still: the exercise starts automatically.",
+    "Restez immobile, bras baissé : l'exercice démarre tout seul.": "Stay still, arm down: exercise starts automatically.",
+    "CALIBRAGE": "CALIBRATING",
+    "CALIBRAGE · RESTEZ IMMOBILE": "CALIBRATING · STAY STILL",
+    "Calibrage de votre posture…": "Calibrating your posture…",
+    "Baissez le bras et restez immobile un instant.": "Lower your arm and stay still for a moment.",
+    "Montrez vos deux épaules face à la caméra.": "Show both shoulders facing the camera.",
+    "Restez de profil, bras baissé le long du corps.": "Stay side-on with your arm relaxed by your side.",
+    "Bras baissé et détendu : l'exercice démarre tout seul.": "Arm relaxed down: exercise starts automatically.",
+    "Montrez le haut du corps": "Show upper body",
+    "Gardez la tête, les épaules et le coude visibles à l'écran.": "Keep your head, shoulders and elbow visible on screen.",
+    "Gardez la tête, les épaules et le coude visibles pour valider.": "Keep your head, shoulders and elbow visible to validate.",
+    "Visez la zone colorée": "Aim for colored slice",
+    "Levez le bras jusque dans la zone cible, tenez, puis redescendez.": "Raise your arm into the target slice, hold briefly, then lower down.",
+    "Reculez un peu : montrez épaules, hanches et coude pour valider la mesure.":
+        "Step back slightly: show shoulders, hips and elbow to validate the measurement.",
     # Help panel
     "Comment faire": "How it works",
     "Willy, votre guide, reste à droite de l’écran et bouge avec vous.":
@@ -212,6 +246,48 @@ EN = {
     "Éloignez-vous de la caméra": "Move away from the camera",
     "Avancez d'un pas": "Take a step forward", "Reculez d'un pas": "Take a step back",
     "Levez": "Raise",
+    # Guided 3D Program & Preview
+    "Programme guidé (2 ex.)": "Guided program (2 ex.)",
+    "Programme 3D (2 ex.)": "3D Program (2 ex.)",
+    "Vue de face · Assis ou debout": "Front view · Sitting or standing",
+    "Vue de face · Les deux bras": "Front view · Both arms",
+    "Profil · Épaule DROITE vers la caméra": "Side view · RIGHT shoulder toward camera",
+    "Profil · Épaule GAUCHE vers la caméra": "Side view · LEFT shoulder toward camera",
+    "Épaule DROITE face caméra (regardez à gauche), assis ou debout.":
+        "Point your RIGHT shoulder at the camera (look left), seated or standing.",
+    "Épaule GAUCHE face caméra (regardez à droite), assis ou debout.":
+        "Point your LEFT shoulder at the camera (look right), seated or standing.",
+    "Gardez épaule, coude et tête visibles ; levez devant dans la zone verte.":
+        "Keep shoulder, elbow and head visible; raise forward into the green slice.",
+    "Vue de profil · Côté travaillé face caméra": "Side view · Working arm toward camera",
+    "Levez le bras sur le côté jusque dans la zone verte, maintenez, puis redescendez.":
+        "Raise your arm sideways into the green slice, hold briefly, then lower down.",
+    "Placez vos deux épaules et vos deux coudes dans l'image.":
+        "Keep both shoulders and both elbows visible in the picture.",
+    "Montez les deux bras ensemble à la même hauteur jusque dans les zones vertes.":
+        "Raise both arms together to the same height into the green slices.",
+    "Tournez-vous de côté avec l'épaule, le coude et la hanche du bras travaillé visibles.":
+        "Turn side-on with your working shoulder, elbow and hip visible.",
+    "Levez le bras droit devant vous jusqu'à la zone verte, maintenez, puis redescendez.":
+        "Raise your arm straight forward into the green slice, hold briefly, then lower down.",
+    "01 Repos": "01 Rest",
+    "02 Lever": "02 Raise",
+    "03 Maintenir": "03 Hold",
+    "04 Redescendre": "04 Lower",
+    "Répétitions à faire": "Repetitions to do",
+    "Bras : Droit": "Arm: Right",
+    "Bras : Gauche": "Arm: Left",
+    "✓ Inclure « Les deux bras »": "✓ Include “Both arms”",
+    "+ Ajouter « Les deux bras »": "+ Add “Both arms”",
+    "Regardez le modèle 3D, choisissez vos répétitions puis cliquez sur « J'ai compris »." :
+        "Watch the 3D model, choose your repetitions, then click “I understand”.",
+    "J'ai compris — Commencer": "I understand — Start",
+    "Prêt — Exercice suivant": "Ready — Next exercise",
+    "Passer cet exercice": "Skip this exercise",
+    "Terminer la séance": "Finish session",
+    "Retour": "Back",
+    "Prototype éducatif · Arrêtez l'exercice en cas de douleur.":
+        "Educational prototype · Stop exercising if you feel pain.",
 }
 
 _PATTERNS = [
@@ -224,6 +300,8 @@ _PATTERNS = [
      r"Estimated from the shoulders · Camera \1 · Model \2 · \3 fps"),
     (re.compile(r"^Angle depuis le tronc · Caméra (.*?) · Modèle (.*?) · (\d+) images/s$"),
      r"Angle from the trunk · Camera \1 · Model \2 · \3 fps"),
+    (re.compile(r"^Angle depuis la verticale · Caméra (.*?) · Modèle (.*?) · (\d+) images/s$"),
+     r"Angle from vertical · Camera \1 · Model \2 · \3 fps"),
     (re.compile(r"^Reprise possible dans (\d+) s\. Relâchez l'épaule et respirez\.$"),
      r"You can resume in \1 s. Relax your shoulder and breathe."),
     (re.compile(r"^Série (\d+)/(\d+)$"), r"Set \1/\2"),
@@ -235,6 +313,8 @@ _PATTERNS = [
     (re.compile(r"^SÉRIE (\d+)/(\d+)$"), r"SET \1/\2"),
     (re.compile(r"^Trop d'essais\. Réessayez dans (\d+) s\.$"), r"Too many tries. Try again in \1 s."),
     (re.compile(r"^Angle de repos mesuré : (.*)$"), r"Measured resting angle: \1"),
+    (re.compile(r"^Cible (\d+°–\d+°)$"), r"Target \1"),
+    (re.compile(r"^Cible (\d+°–\d+°) · (\d+°)$"), r"Target \1 · \2"),
     (re.compile(r"^Mesuré le (.*)$"), r"Measured on \1"),
     (re.compile(r"^Modèle « (.*) » non installé\.$"), r"Model “\1” is not installed."),
     (re.compile(r"^(\d+(?:[.,]\d+)?) (s|min)$"), r"\1 \2"),
@@ -243,6 +323,10 @@ _PATTERNS = [
      lambda m: f"{'Right' if m.group(1) == 'droit' else 'Left'} arm · Sound {'on' if m.group(2) == 'activé' else 'off'}"),
     (re.compile(r"^Deux bras · Son (activé|coupé)$"),
      lambda m: f"Both arms · Sound {'on' if m.group(1) == 'activé' else 'off'}"),
+    (re.compile(r"^Démonstration 3D · (.*)$"),
+     lambda m: f"3D Demonstration · {tr(m.group(1), 'en')}"),
+    (re.compile(r"^Bravo pour l'exercice (\d+) ! Prêt pour celui-ci \?$"),
+     r"Great job on exercise \1! Ready for this one?"),
 ]
 
 
@@ -273,6 +357,8 @@ UI = {
     "pause_sample": ("Pause", "Faire une pause"),
     "name_hint": ("Type your first name, then press Enter", "Tapez votre prénom, puis Entrée"),
     "ok": ("OK", "OK"),
+    "sex_male": ("Man (Blue)", "Homme (Bleu)"),
+    "sex_female": ("Woman (Pink)", "Femme (Rose)"),
     "tagline": ("Your shoulder exercise, guided by Willy", "Votre exercice d'épaule, guidé par Willy"),
 }
 

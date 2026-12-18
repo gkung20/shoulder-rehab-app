@@ -135,6 +135,11 @@ S3.10:
   anim: cheer
   en: "All set!"
   fr: "Tout est prêt !"
+S3.11:
+  moment: Guide silhouette sex choice
+  anim: point
+  en: "Choose your guide silhouette."
+  fr: "Choisissez votre silhouette guide."
 
 # --- Scenario 4: camera and placement -------------------------------------------------
 S4.01:
@@ -685,11 +690,14 @@ E2.08:
 E3.01:
   moment: Setup, once per session
   anim: calm
-  en: "Get comfortable. Keep your arm at rest."
-  fr: "Installez-vous confortablement. Gardez le bras au repos."
+  en: "Calibrating now. Keep your arm relaxed down and stay still until it starts."
+  fr: "Calibrage en cours. Gardez le bras baissé et restez immobile jusqu'au démarrage."
   both:  # exercises with both arms (Phase 10.1)
-    en: "Get comfortable. Keep your arms at rest."
-    fr: "Installez-vous confortablement. Gardez les bras au repos."
+    en: "Calibrating now. Keep both arms down and stay still until it starts."
+    fr: "Calibrage en cours. Gardez les deux bras baissés et restez immobile au départ."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "Calibrating sideways. Keep your arm relaxed down and stay still until it starts."
+    fr: "Calibrage de profil. Gardez le bras baissé et restez immobile jusqu'au démarrage."
 E3.02:
   moment: Both shoulders needed
   anim: point
@@ -775,15 +783,31 @@ E3.12:
   en: "Turn around: your working arm should be nearest the camera."
   fr: "Faites demi-tour : le bras travaillé doit être du côté de la caméra."
 E3.13:
-  moment: Shoulder, elbow or hip of the camera's side not seen (arm forward)
+  moment: Shoulder or elbow of the camera's side not seen (arm forward)
   anim: point
-  en: "Show your shoulder, elbow and hip on the camera's side."
-  fr: "Montrez l'épaule, le coude et la hanche du côté de la caméra."
+  en: "Show your shoulder and elbow on the camera's side."
+  fr: "Montrez votre épaule et votre coude du côté de la caméra."
 E3.14:
   moment: Setup starts, camera beside the patient (arm forward)
   anim: calm
-  en: "Stand side-on and keep your arm relaxed by your side."
-  fr: "Restez de profil, le bras détendu le long du corps."
+  en: "Turn side-on, sitting or standing, arm relaxed down."
+  fr: "Placez-vous de profil, assis ou debout, le bras détendu."
+E3.15:
+  moment: Calibration finished normally
+  anim: cheer
+  en: "Calibrated! Raise your arm into the colored slice, hold, then lower slowly to count."
+  fr: "C'est réglé ! Levez le bras dans la zone colorée, tenez, puis redescendez pour compter."
+  both:  # exercises with both arms (Phase 10.1)
+    en: "Calibrated! Raise both arms into the colored slices, hold, then lower to count."
+    fr: "C'est réglé ! Levez les deux bras dans les zones, tenez, puis redescendez pour compter."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "Calibrated! Raise your arm forward into the slice, hold, then lower to count."
+    fr: "C'est réglé ! Levez le bras devant dans la zone, tenez, puis redescendez pour compter."
+E3.16:
+  moment: Calibration tight or upper body partially out of frame
+  anim: point
+  en: "Keep your face, shoulders and elbow clearly visible so every movement counts properly."
+  fr: "Gardez votre visage, vos épaules et votre coude visibles pour bien compter."
 E4.01:
   moment: Ready, arm at rest
   anim: idle
@@ -798,31 +822,31 @@ E4.01:
 E4.02:
   moment: Rising
   anim: mirror
-  en: "Raise your arm gently, without forcing."
-  fr: "Montez le bras doucement, sans forcer."
+  en: "Keep raising slowly toward the target slice, without forcing."
+  fr: "Montez doucement vers la zone cible, sans forcer."
   both:  # exercises with both arms (Phase 10.1)
-    en: "Raise your arms gently, without forcing."
-    fr: "Montez les bras doucement, sans forcer."
+    en: "Keep raising both arms slowly toward the target slices."
+    fr: "Montez doucement les deux bras vers les zones cibles."
 E4.03:
   moment: Almost in the zone
   anim: mirror
-  en: "Almost there. Reach your target zone."
-  fr: "Vous y êtes presque. Rejoignez votre zone cible."
+  en: "Almost there! Lift a little higher into the colored slice."
+  fr: "Presque ! Montez encore un peu dans la zone colorée."
 E4.04:
   moment: In the zone
   anim: mirror
-  en: "Hold this position for a moment."
-  fr: "Gardez cette position un petit instant."
+  en: "You reached the slice! Hold steady here for a moment."
+  fr: "Vous êtes dans la zone ! Maintenez un petit instant."
 E4.05:
   moment: Hold done
   anim: nod
-  en: "Good! Now lower gently."
-  fr: "Bien ! Maintenant, redescendez doucement."
+  en: "Good hold! Lower slowly all the way down to count it."
+  fr: "C'est tenu ! Redescendez doucement tout en bas pour valider."
 E4.06:
   moment: Lowering
   anim: calm
-  en: "Lower slowly, no rush."
-  fr: "Redescendez doucement, sans vous précipiter."
+  en: "Lower smoothly all the way back down to rest."
+  fr: "Redescendez lentement jusqu'à la position de repos."
 E4.07:
   moment: Shoulder rising
   anim: calm
@@ -879,8 +903,11 @@ E5.03:
 E5.04:
   moment: Not fully measured
   anim: nod
-  en: "Movement {n} done. I couldn't check everything."
-  fr: "Répétition {n} terminée. Je n'ai pas pu tout vérifier."
+  en: "Movement {n} done, but part of your arm wasn't visible. Keep torso and elbow framed."
+  fr: "Répétition {n} incomplète. Gardez bien la tête, les épaules et le coude visibles."
+  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
+    en: "Movement {n} counted, but incomplete. Keep your shoulder and elbow framed."
+    fr: "Répétition {n} incomplète. Gardez bien votre épaule et votre coude visibles."
 E5.05:
   moment: To correct
   anim: nod
@@ -1014,10 +1041,18 @@ E6.15:
   en: "A hundred movements since you started. What a journey!"
   fr: "Cent mouvements depuis le début. Beau chemin parcouru !"
 E6.04:
-  moment: No movement for 30 s during a session
+  moment: Longer inactivity during a session
   anim: idle
-  en: "Still there? Take a break if you need one."
-  fr: "Toujours là ? Faites une pause si besoin."
+  en: "Are you still there? Raise your arm when ready, or press Pause."
+  fr: "Êtes-vous toujours là ? Levez quand vous êtes prêt, ou mettez en pause."
+E6.16:
+  moment: Tracking or focus lost for several seconds during a session
+  anim: calm
+  en: "I lost sight of you. Come back into view when you're ready."
+  fr: "Je ne vous vois plus bien. Revenez face à la caméra pour continuer."
+  forward:
+    en: "I lost sight of you. Come back side-on to the camera to continue."
+    fr: "Je ne vous vois plus bien. Revenez de profil devant la caméra pour continuer."
 E6.05:
   moment: Sound turned off
   anim: idle
@@ -1153,3 +1188,25 @@ E9.12:
   forward:  # arm raised forward, camera beside the patient (Phase 10.1)
     en: "Sit side-on to the camera, placed at chest height, 1.5 to 2 metres away."
     fr: "Asseyez-vous de profil, la caméra à hauteur de poitrine, à 1,5 à 2 mètres."
+
+# --- Guided 3D Program: exercise preview & transitions -------------------------------------
+P1.01:
+  moment: Preview Exercise 1 (abduction facing camera)
+  anim: demo
+  en: "Here is your first exercise: raise your arm sideways into the slice. Choose reps, then start."
+  fr: "Voici le premier exercice : levez le bras sur le côté dans la zone verte. Choisissez vos répétitions."
+P1.02:
+  moment: Preview Both Arms exercise
+  anim: demo
+  en: "Next exercise: raise both arms sideways together into the green slices, hold, then lower down."
+  fr: "Prochain exercice : levez les deux bras ensemble dans les zones vertes, tenez, puis redescendez."
+P1.03:
+  moment: Preview Exercise 2 (flexion side-on)
+  anim: demo
+  en: "Next exercise: point your {right / left} shoulder at the camera, then raise forward."
+  fr: "Prochain exercice : pointez l'épaule {droite / gauche} vers la caméra, puis levez devant."
+P1.04:
+  moment: Exercise completed, prompting for next exercise
+  anim: cheer
+  en: "Exercise {n} done! Watch the next movement and press Ready when you want to continue."
+  fr: "Exercice {n} terminé ! Regardez le prochain mouvement et appuyez quand vous êtes prêt."

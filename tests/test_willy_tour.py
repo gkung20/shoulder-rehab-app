@@ -133,6 +133,9 @@ def test_first_use_tour_walks_through_every_scenario(tmp_path):
     h.processor.arm = "left"
     h.press("arm_left")
     assert h.text == "Got it: your left arm." and h.profile.arm == "left"
+    h.until("S3.11")
+    h.press("sex_female")
+    assert h.profile.silhouette_body == "makehuman-female"
     h.until("S3.07")
     h.press("next")
     h.until("S3.08")

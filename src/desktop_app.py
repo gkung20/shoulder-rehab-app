@@ -25,6 +25,7 @@ from src.dashboard import CANVAS_SIZE, full_video_rect, render_dashboard
 from src.layout import full_canvas_size
 from src import accessibility
 from src.exercises import get_exercise, load_exercises
+from src.exercise_preview import GuidedProgram, render_preview
 from src.gesture import HandRaise
 from src.home_screen import render_home
 from src.patient_controls import PatientControls, dashboard_action_at
@@ -183,7 +184,8 @@ class ExerciseScreen(Screen):
                                    details=c.details, help_visible=c.help_visible, silhouette=app.silhouette_state(),
                                    language=app.director.language, results=app.last_record is not None,
                                    full_camera=c.full_camera, full_view=app.full_view,
-                                   width=app.viewport.source_width if app.viewport is not None else None)
+                                   width=app.viewport.source_width if app.viewport is not None else None,
+                                   silhouette_body=app.profile.silhouette_body)
 
     def on_action(self, app, action):
         controls, audio = app.controls, app.audio
@@ -250,6 +252,86 @@ class ExerciseScreen(Screen):
             app.actions.append(PRIMARY_BY_MODE[app.controls.mode])
         elif key in SHORTCUTS:
             app.actions.append(SHORTCUTS[key])
+        return True
+
+
+class PreviewScreen(Screen):
+    """3D animated exercise demonstration, rep chooser (default 5), and transition prompt."""
+
+    name = "preview"
+
+    def __init__(self):
+        self.hit_boxes = []
+        self.started_at = 0.
+
+    def draw(self, app, output_size):
+        image, self.hit_boxes = render_preview(
+            app.program, app.profile, app.config, app.guide, output_size,
+            app.director.language, time.monotonic() - self.started_at, speaking=app.audio.mouth(),
+        )
+        return image
+
+    def action_at(self, app, point):
+        return physio.action_at(self.hit_boxes, *point)
+
+    def on_action(self, app, action):
+        if app.program is None:
+            app.close_modal()
+            return
+        if action == "silhouette_sex":
+            app.toggle_silhouette_body()
+        elif action == "language":
+            app.director.notify("language")
+            app._speak_preview()
+        elif action.startswith("preview_reps:"):
+            app.program.step_reps(1 if action.endswith("+") else -1)
+        elif action == "preview_arm":
+            app.profile.arm = "left" if app.profile.arm == "right" else "right"
+            app.profile.save()
+            app.processor.arm = app.profile.arm
+            app.new_processor()
+            if app.program is not None and app.program.current_id == "flexion":
+                app._speak_preview()
+        elif action == "preview_both":
+            old_id = app.program.current_id
+            app.program.toggle_both_arms()
+            if app.program.current_id != old_id:
+                app.set_exercise(app.program.current_id)
+                self.started_at = time.monotonic()
+                app._speak_preview()
+        elif action == "preview_skip":
+            if app.program.advance():
+                app.program.between_exercises = False
+                app.set_exercise(app.program.current_id)
+                self.started_at = time.monotonic()
+                app._speak_preview()
+        elif action == "preview_start":
+            app.close_modal()
+            if not app.controls.silhouette:
+                app.controls.apply("silhouette")
+            if app.program.pain_before is None:
+                app.ask_pain("before")
+            else:
+                app.start_session(app.program.pain_before)
+        elif action == "preview_finish":
+            app.program = None
+            app.close_modal()
+            app.controls.mode = "finished"
+            app.director.screen = "dashboard"
+            app.after_session()
+        elif action == "preview_cancel":
+            app.program = None
+            app.close_modal()
+
+    def on_key(self, app, key):
+        if key == ESCAPE:
+            self.on_action(app, "preview_finish" if (app.program and app.program.between_exercises) else "preview_cancel")
+        elif key in (ENTER, SPACE):
+            self.on_action(app, "preview_start")
+        elif key in (ord('+'), ord('=')):
+            self.on_action(app, "preview_reps:+")
+        elif key in (ord('-'), ord('_')):
+            self.on_action(app, "preview_reps:-")
         return True
 
 
@@ -459,8 +541,9 @@ class App:
         self._last_audio_status = None
         self.screens = {screen.name: screen for screen in (HomeScreen(), ExerciseScreen(), PinScreen(),
                                                            SettingsScreen(), ResultsScreen(), HistoryScreen(),
-                                                           PainScreen())}
+                                                           PainScreen(), PreviewScreen())}
         self.modal = None  # a screen shown over Willy's flow (PIN pad, settings); Willy waits meanwhile
+        self.program = None  # active GuidedProgram across exercises (2 exercises by default)
         self._calibrations_seen = 0
         self.timings = {}  # startup: seconds to the first window and until ready
         self.worker = None
@@ -485,6 +568,11 @@ class App:
         self._session_t0 = 0.
         self._devices = ExitStack()
         self.crash_boxes = None  # buttons of the error screen while it is shown (Phase 8.3)
+        self._last_screen_key = None
+        self._prev_display = None
+        self._transition_from = None
+        self._transition_start = 0.
+        self._transition_sec = 0.18
 
     @property
     def screen(self):
@@ -507,6 +595,9 @@ class App:
             if self.modal is None:
                 for line in results_lines(screen.record, self.director.language):
                     self.audio.say(line, self.director.language, interrupt=False)
+        elif name == "preview":
+            screen.started_at = time.monotonic()
+            self._speak_preview()
         elif name == "history":
             screen.records = self.exercise_sessions(since=datetime.date.today() - datetime.timedelta(days=29))
             screen.said, screen.message, screen.folder = False, "", None
@@ -530,6 +621,13 @@ class App:
     def apply_silhouette_body(self):
         """Body of the guide silhouette chosen in the physio settings (Phase 11)."""
         self.profile.silhouette_body = silhouette.use_body(self.profile.silhouette_body)
+
+    def toggle_silhouette_body(self):
+        """1-click toggle between Male (blue) and Female (pink) silhouette bodies."""
+        current = self.profile.silhouette_body
+        self.profile.silhouette_body = "makehuman-male" if current == "makehuman-female" else "makehuman-female"
+        self.apply_silhouette_body()
+        self.profile.save()
 
     def apply_chattiness(self):
         """How much Willy talks (Phase 9.5): the coach's pauses; the director reads the profile."""
@@ -717,6 +815,8 @@ class App:
             config.audio, enabled=self.profile.audio_enabled, language=self.profile.language or "fr"))
         self.apply_chattiness()
         self.apply_accessibility()
+        if getattr(args, "skip_home", False) and self.profile.silhouette_body == "classic":
+            self.profile.silhouette_body = "makehuman-male"
         self.apply_silhouette_body()
         print(self.capture.status_message)
         self.processor.model_info = self.detector.model_info.copy()
@@ -863,6 +963,12 @@ class App:
             if self.modal is not None:
                 self.screen.on_action(self, action)
                 continue
+            if action == "program_start":
+                self.start_program()
+                continue
+            if action == "silhouette_sex":
+                self.toggle_silhouette_body()
+                continue
             if action == "open_settings":
                 self.open_modal("pin")
                 continue
@@ -979,7 +1085,22 @@ class App:
     def draw(self):
         output_size = self.window.output_size()
         self.full_view = self.full_camera_shown()
+        screen_key = (self.modal or self.director.screen, self.full_view)
+        now = time.monotonic()
+        if self._last_screen_key is not None and screen_key != self._last_screen_key and self._prev_display is not None:
+            self._transition_from = self._prev_display
+            self._transition_start = now
+        self._last_screen_key = screen_key
         display = self.screen.draw(self, output_size)
+        if self._transition_from is not None:
+            elapsed = now - self._transition_start
+            if elapsed < self._transition_sec and self._transition_from.shape == display.shape:
+                t = max(0., min(1., elapsed / self._transition_sec))
+                alpha = t * t * (3. - 2. * t)
+                display = cv2.addWeighted(display, alpha, self._transition_from, 1. - alpha, 0.)
+            else:
+                self._transition_from = None
+        self._prev_display = display
         self.viewport = canvas_viewport(full_canvas_size(output_size) if self.full_view else CANVAS_SIZE, *output_size)
         if self.gesture.progress > 0:
             draw_ring(display, self.viewport, self.gesture_ring_point(), self.gesture.progress)
@@ -1122,8 +1243,9 @@ class App:
         return path
 
     def say_line(self, line_id, **values):
-        """A line said by the app itself. With subtitles on, it also shows in Willy's bubble."""
-        if line_id and self.profile.subtitles and hasattr(self.audio, "show"):
+        """A line said by the app itself; shown in Willy's bubble when sound is on (or subtitles)."""
+        if (line_id and (self.profile.subtitles or (self.modal is None and getattr(self.audio, "enabled", False)))
+                and hasattr(self.audio, "show")):
             self.audio.show(shared_script().line(line_id, self.director.language, **values))
         self._say_line(line_id, **values)
 
@@ -1173,12 +1295,38 @@ class App:
         else:
             self.hurt_answer(value)
 
+    def _speak_preview(self):
+        if self.program is None or self.audio is None:
+            return
+        self.audio.silence()
+        lang = self.director.language
+        interrupt_second = True
+        if self.program.between_exercises and self.program.index > 0:
+            self.audio.say(shared_script().text("P1.04", lang, n=self.program.index), lang, interrupt=True)
+            interrupt_second = False
+        preview_lines = {"abduction": "P1.01", "both_arms": "P1.02", "flexion": "P1.03"}
+        lid = preview_lines.get(self.program.current_id, "P1.01")
+        choice = (0 if self.profile.arm == "right" else 1) if lid == "P1.03" else None
+        self.audio.say(shared_script().text(lid, lang, choice=choice), lang, interrupt=interrupt_second)
+
+    def start_program(self):
+        """Enter the guided 2-exercise program starting with the 3D Exercise 1 preview."""
+        self.program = GuidedProgram()
+        self.controls.mode = "ready"
+        self.controls.help_visible = False
+        if self.director.screen == "home":
+            self.director.leave_home()
+        self.set_exercise(self.program.current_id)
+        self.open_modal("preview")
+
     def pain_escape(self):
         """Esc on the pain check: before, no session; after, save without it; after 'J'ai mal', end."""
         check = self.screens["pain"].check
         if check.moment == "hurt":
             self.hurt_choice("hurt_end")
             return
+        if check.moment == "before":
+            self.program = None
         self.close_modal()
         if check.moment == "after":
             self.save_session()
@@ -1187,6 +1335,7 @@ class App:
         """Pain 0-3: the plan; 4-6: a gentle session; 7-10: no session today (bands from the plan)."""
         band = self.plan.pain_band(pain)
         if band == "stop":
+            self.program = None
             self.log = session_store.SessionLog.start(self.exercise.id, self.processor.arm, self.plan)
             self.log.pain_before = pain
             self.save_session()
@@ -1195,6 +1344,9 @@ class App:
         self.session_plan = self.plan.gentle() if band == "gentle" else self.plan
         self.processor.set_plan(self.session_plan)
         self.screens["dashboard"].on_action(self, "start")
+        if self.program is not None:
+            self.program.pain_before = pain
+            self.sets = SetTracker(reps_per_set=self.program.reps_per_exercise, sets=1, rest_sec=0.)
         self.log.pain_before, self.log.gentle = pain, band == "gentle"
         if band == "gentle":
             self.say_line("E9.03")
@@ -1289,6 +1441,18 @@ class App:
             self.screens["dashboard"].on_action(self, "pause")
             self.hands_free = True  # the patient is away from the computer: resume by gesture too
         elif event == "plan_done":
+            if self.program is not None and self.program.has_next:
+                self.processor.finish()
+                self.save_session()
+                self.director.session_recorded(self.processor.rules_engine.session)
+                self.audio.silence()
+                self.program.advance()
+                self.sets = None
+                self.controls.mode = "ready"
+                self.set_exercise(self.program.current_id)
+                self.open_modal("preview")
+                return
+            self.program = None
             self.director.plan_done()
             self.screens["dashboard"].on_action(self, "finish")
 

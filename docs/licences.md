@@ -50,6 +50,7 @@ in the repository: pip installs them. Regenerate this table with
 | [comtypes](https://github.com/enthought/comtypes) | 1.4.17 | MIT | Yes, keeping its licence notice |
 | [contourpy](https://github.com/contourpy/contourpy) | 1.4.0 | BSD-3-Clause | Yes, keeping its licence notice |
 | [cycler](https://matplotlib.org/cycler/) | 0.12.1 | BSD License | Yes, keeping its licence notice |
+| **[edge-tts](https://github.com/rany2/edge-tts)** | 7.4.2 | LGPL-3.0-only AND MIT | Yes, keeping its licence notice (calls Microsoft online TTS service) |
 | [flatbuffers](https://github.com/google/flatbuffers) | 25.12.19 | Apache Software License | Yes, keeping its licence notice |
 | [fonttools](http://github.com/fonttools/fonttools) | 4.68.0 | MIT | Yes, keeping its licence notice |
 | [h11](https://github.com/python-hyper/h11) | 0.16.0 | MIT License | Yes, keeping its licence notice |
@@ -61,6 +62,7 @@ in the repository: pip installs them. Regenerate this table with
 | [kiwisolver](https://github.com/nucleic/kiwi) | 1.5.1 | BSD License | Yes, keeping its licence notice |
 | **[matplotlib](https://github.com/matplotlib/matplotlib)** | 3.11.2 | Python Software Foundation License | Yes, keeping its licence notice |
 | **[mediapipe](https://github.com/google/mediapipe)** | 1.2.0 | Apache Software License | Yes, keeping its licence notice |
+| **[miniaudio](https://github.com/irmen/pyminiaudio)** | 1.73 | MIT | Yes, keeping its licence notice |
 | [narwhals](https://github.com/narwhals-dev/narwhals) | 2.28.0 | MIT | Yes, keeping its licence notice |
 | **[numpy](https://numpy.org)** | 2.5.4 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Yes, keeping its licence notice |
 | [onnxruntime](https://onnxruntime.ai) | 1.31.1 | MIT License | Yes, keeping its licence notice |

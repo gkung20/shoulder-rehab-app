@@ -13,17 +13,19 @@ pose:
   num_poses: 2                   # 2: keep following the patient when someone walks behind; 1: faster
 
 audio:
-  backend: auto                  # Local neural Piper, then a Windows voice in the same language
-  voice: fr_FR-tom-medium        # Male French voice: the base of Willy's voice
-  voice_en: en_US-ryan-medium    # Male English voice for Willy in English (non-commercial licence)
+  backend: edge                   # HD conversational neural voices (with local cache + Piper offline fallback)
+  voice: fr_FR-tom-medium         # Male French Piper voice (offline fallback)
+  voice_en: en_US-ryan-medium     # Male English Piper voice (offline fallback)
+  edge_voice: fr-FR-EloiseNeural
+  edge_voice_en: en-US-AnaNeural
   length_scale: 1.30              # Slower French voice; greater = slower
   volume: 0.85
   speech_rate: 130                # Used only by the Windows voice fallback
-  min_interval_sec: 8.0           # Applies to posture corrections too
-  repeat_cooldown_sec: 40.0
-  guidance_mode: essential        # Text guides each phase; voice only helps when useful
-  warning_persistence_sec: 1.5     # Ignore brief posture flickers
-  announce_every_reps: 5          # No announcement after every movement
+  min_interval_sec: 5.0           # Smooth spacing between spoken cues
+  repeat_cooldown_sec: 15.0
+  guidance_mode: complete         # Speak phase instructions, framing fixes, and rep feedback
+  warning_persistence_sec: 1.2    # Ignore brief posture flickers
+  announce_every_reps: 1          # Announce every completed repetition
   willy_pitch: 1.45               # Willy's cartoon voice ("Cartoon buddy"); 1.0 = natural voice
 
 camera:

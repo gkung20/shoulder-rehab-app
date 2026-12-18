@@ -19,7 +19,8 @@ LANGUAGE_BUTTON = L.LANGUAGE_BUTTON
 
 
 def patient_buttons(mode="running", arm="right", audio_enabled=True, details=False, help_visible=False,
-                    silhouette=False, language="fr", results=False, full_camera=False, full_view=False, width=None):
+                    silhouette=False, language="fr", results=False, full_camera=False, full_view=False, width=None,
+                    silhouette_body="classic"):
     """Every button of the patient screen. Labels are French; the screen translates them when drawing.
 
     `full_camera`: the patient chose the full-screen camera. `full_view`: that view is drawn now,
@@ -54,10 +55,15 @@ def patient_buttons(mode="running", arm="right", audio_enabled=True, details=Fal
     ]
     if help_visible:
         buttons.append(PatientButton("replay_tour", "Revoir la visite", L.REPLAY_TOUR_BUTTON))
+    elif mode == "ready":
+        buttons.append(PatientButton("program_start", "Programme 3D (2 ex.)", L.PROGRAM_BUTTON))
     if silhouette is not None and not help_visible:
         # Small toggle in the camera view's top-right corner (None: no silhouette to offer).
         buttons.append(PatientButton("silhouette", "Masquer la silhouette" if silhouette else "Silhouette",
                                      L.SILHOUETTE_ON_BUTTON if silhouette else L.SILHOUETTE_OFF_BUTTON, selected=silhouette))
+        if silhouette:
+            sex_label = "Femme (Rose)" if silhouette_body == "makehuman-female" else "Homme (Bleu)"
+            buttons.append(PatientButton("silhouette_sex", sex_label, L.SILHOUETTE_SEX_BUTTON, selected=True))
     return buttons
 
 
@@ -118,4 +124,4 @@ class PatientControls:
             self.help_visible = False
             self.full_camera = False  # the tour shows the normal screen
             return True
-        return action in ("audio","quit","mirror","language")
+        return action in ("audio","quit","mirror","language","silhouette_sex")

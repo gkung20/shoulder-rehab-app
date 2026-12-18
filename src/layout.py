@@ -55,6 +55,7 @@ CANVAS = Rect(0, 0, *CANVAS_SIZE)
 
 # --- Exercise screen: top bar -------------------------------------------------------------
 LANGUAGE_BUTTON = Rect(264, 22, 404, 76)
+PROGRAM_BUTTON = Rect(424, 22, 696, 76)
 ARM_RIGHT_BUTTON = Rect(728, 22, 876, 76)
 ARM_LEFT_BUTTON = Rect(884, 22, 1032, 76)
 AUDIO_BUTTON = Rect(1070, 22, 1248, 76)
@@ -72,6 +73,7 @@ STAGE = Rect(32, 132, 860, 602)            # the camera
 REPLAY_TOUR_BUTTON = Rect(560, 168, 808, 214)  # in the help panel, beside its title (the tips need the room)
 SILHOUETTE_ON_BUTTON = Rect(632, 144, 848, 184)  # "Masquer la silhouette": wider label
 SILHOUETTE_OFF_BUTTON = Rect(712, 144, 848, 184)
+SILHOUETTE_SEX_BUTTON = Rect(632, 192, 848, 232)  # 1-click Male (Blue) / Female (Pink) toggle on camera stage
 GUIDANCE_COLUMN = Rect(894, 104, 1262, 442)
 GUIDANCE = Rect(912, 128, 1252, 436)
 COUNTER = Rect(904, 456, 1074, 626)
@@ -88,6 +90,8 @@ HOME_LANGUAGE_BUTTON = Rect(1060, 28, 1240, 80)
 HOME_REPLAY_BUTTON = Rect(820, 28, 1044, 80)
 HOME_SETTINGS_BUTTON = Rect(596, 28, 804, 80)
 HOME_RESULTS_BUTTON = Rect(404, 28, 584, 80)
+HOME_SILHOUETTE_BUTTON = Rect(956, 102, 1240, 146)
+HOME_PROGRAM_BUTTON = Rect(630, 650, 1010, 712)
 
 # --- Willy's tour spotlight zones (exercise screen) ---------------------------------------
 _PAD = 6  # spotlight margin around grouped buttons

@@ -9,10 +9,11 @@ from dataclasses import dataclass, field
 import numpy as np
 from PIL import Image
 
-TEXT = (26, 29, 32)
-MUTED = (112, 117, 122)
-LINE = (222, 225, 227)
-ACCENT = (38, 132, 120)      # Willy's teal
+TEXT = (20, 32, 38)
+MUTED = (90, 107, 117)
+LINE = (214, 224, 228)
+ACCENT = (13, 102, 95)      # Clinical deep teal
+TEAL_SOFT = (228, 244, 241)
 GLOW = (255, 196, 61)        # spotlight ring
 BUBBLE = (255, 255, 255)
 SHADOW = (0, 0, 0)
@@ -105,10 +106,10 @@ def draw_dots(p, x, y, progress, radius=5, gap=7):
 
 def draw_button(p, bounds, label, primary=False, size=17):
     if primary:
-        p.rect(bounds, fill=TEXT, radius=8)
+        p.rect(bounds, fill=ACCENT, radius=12)
         color = (255, 255, 255)
     else:
-        p.rect(bounds, fill=(255, 255, 255), outline=(150, 156, 161), radius=8)
+        p.rect(bounds, fill=(255, 255, 255), outline=(186, 198, 204), radius=12)
         color = TEXT
     from src.i18n import tr
     text = tr(str(label), getattr(p, "lang", "fr"))
@@ -152,9 +153,9 @@ def draw_bubble(canvas, p, overlay, candidates, tail_to, width=360, size=20):
         return None
     rect, paragraphs, line_h = bubble_layout(p, overlay, candidates, width, size)
     left, top, right, bottom = rect
-    # Soft shadow, then the bubble and its tail.
-    p.rect((left + 3, top + 5, right + 3, bottom + 5), fill=(205, 209, 212), radius=20)
-    p.rect(rect, fill=BUBBLE, outline=(196, 201, 205), radius=20)
+    # Soft clinical shadow, then the bubble and its tail.
+    p.rect((left + 2, top + 4, right + 2, bottom + 4), fill=(224, 232, 235), radius=18)
+    p.rect(rect, fill=BUBBLE, outline=(182, 206, 204), radius=18)
     _tail(p, rect, tail_to)
     y = top + 16
     for index, lines in enumerate(paragraphs):

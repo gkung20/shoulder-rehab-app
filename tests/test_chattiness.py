@@ -60,10 +60,10 @@ def test_everyday_lines_at_each_level(tmp_path, level, everyday):
 
 @pytest.mark.parametrize("level, asks", [("lots", True), ("normal", False), ("little", False)])
 def test_still_there_comes_sooner_or_never(tmp_path, level, asks):
-    said = lines_of_a_session(tmp_path, level, [(True, "CORRECT")], idle=25.)
-    assert ("E6.04" in said) is asks  # after 20 s a lot, 30 s normally, never with "peu"
+    said = lines_of_a_session(tmp_path, level, [(True, "CORRECT")], idle=50.)
+    assert ("E6.04" in said) is asks  # after 45 s a lot, 60 s normally, never with "peu"
     if level == "normal":
-        assert "E6.04" in lines_of_a_session(tmp_path / "longer", level, [(True, "CORRECT")], idle=35.)
+        assert "E6.04" in lines_of_a_session(tmp_path / "longer", level, [(True, "CORRECT")], idle=65.)
 
 
 def test_safety_and_pain_lines_always_play():
