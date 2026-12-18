@@ -236,7 +236,6 @@ def test_sitting_half_belly_up_without_hips_evaluates_reps_and_hold_done_lowers(
 
 
 def test_calibration_loading_overlay_renders_and_lost_focus_alerts_after_delay(tmp_path):
-    from src.audio_feedback import AudioCoach
     from tests.test_willy_tour import Harness
 
     # Calibration loading screen renders cleanly in EN and FR during CALIBRATION status.

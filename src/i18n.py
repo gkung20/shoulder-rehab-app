@@ -284,8 +284,6 @@ EN = {
     "J'ai compris — Commencer": "I understand — Start",
     "Prêt — Exercice suivant": "Ready — Next exercise",
     "Passer cet exercice": "Skip this exercise",
-    "Terminer la séance": "Finish session",
-    "Retour": "Back",
     "Prototype éducatif · Arrêtez l'exercice en cas de douleur.":
         "Educational prototype · Stop exercising if you feel pain.",
 }
