@@ -24,6 +24,7 @@ each PC. "Ships" in the tables means "is in the Git repository".
 | B4 | ~~Doctor and male/female avatar GLBs~~ | **Closed on 13 Dec 2026**: Marwane removed the 3D coach and the patient's 3D figure from the app, so these models (never in the repository) are no longer used. | Nothing left to decide. |
 | B5 | **Legacy silhouette frames** (`assets/silhouette/arm_*.png` and `assets/silhouette/side/`, the optional `"classic"` body) | Rendered from `body-1/Male-low.OBJ`, which has no licence: the frames are derived from it. **The default is now `makehuman-male` (CC0 1.0)** as of 18 Dec 2026. | (a) Delete the legacy `classic` frames once no longer needed as an option, closing B5 completely. (b) Keep `makehuman-male` / `makehuman-female` (both CC0 1.0) as the only shipped bodies. |
 | B6 | **Segoe UI** (screen font on Windows) | Microsoft's font, not redistributable. Mouvement only loads it from `C:/Windows/Fonts` at run time. | Never copy it into the repository or an installer. Elsewhere the app uses DejaVu Sans from the system. |
+| B7 | **Recorded English lines** (`assets/willy/voices/en`, 130 WAV clips of sections 1 to 8) | Made on 18 Dec 2026 with ElevenLabs' **free plan** (voice *Horatius*, id `qXpMhyvQqiRxWQs4qSSB`, model Eleven v4). The free plan is non-commercial and asks for attribution; the voice's own licence must also be read on its page. They are **test files**, not for sharing. | (a) Keep for the student demo only. (b) Subscribe (Starter or above), check the voice's licence, regenerate every clip, then record the plan and the date here. (c) Delete the folder: the app falls back to Piper (B3). |
 
 ## Python packages
 
@@ -111,6 +112,7 @@ in the repository: pip installs them. Regenerate this table with
 | `fr_FR-tom-medium` (Willy, French) | [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/tom/medium), from [tjiho/French-tts-model-piper](https://github.com/tjiho/French-tts-model-piper) | AGPL-3.0 with the author's conditions | No (downloaded) | **Blocker B2** |
 | `en_US-ryan-medium` (Willy, English) | [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ryan); dataset RyanSpeech | CC BY-NC-SA 4.0 (dataset, per the model card) | No (downloaded) | **Blocker B3**: non-commercial only |
 | `fr_FR-siwis-medium` (optional French fallback, female) | rhasspy/piper-voices | CC BY 4.0 (dataset, per the voice's card) | No | Yes, with attribution |
+| `assets/willy/voices/en` (Willy's recorded English lines) | ElevenLabs, voice *Horatius* (`qXpMhyvQqiRxWQs4qSSB`), generated on the free plan | ElevenLabs free plan: non-commercial, attribution required (see the plan's terms) | Yes (19 MB of WAV, test files) | **Blocker B7**: no, until regenerated on a paid plan |
 | Windows voices (SAPI: Hortense, Paul, David, Zira…) | Windows | Part of Windows | No | Used in place, never copied |
 
 ## Fonts

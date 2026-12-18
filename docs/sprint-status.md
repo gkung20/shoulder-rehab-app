@@ -382,3 +382,13 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
   settings after a session.
 - After Phase 1: run `python app_live_cv.py` once and check that the home screen, the tour and a
   session behave exactly as before (the code was reorganised, nothing should look different).
+
+## Recorded English voice (18 Dec 2026)
+
+- Sections 1 to 8 of Willy's English lines are now recorded clips (`assets/willy/voices/en`, a
+  `manifest.json` that maps each clip to the sentence it says). `RecordedSpeech` (src/speech.py)
+  plays the clip when the sentence matches exactly and uses Piper for everything else, so the
+  lines with a variable (names, counts, tips) and every French line are unchanged.
+- Slow speech (accessibility) skips the clips: a recording cannot be slowed.
+- The clips come from ElevenLabs' free plan: **test files, non-commercial** (licences.md B7).
+  Sections E1 to E9 are recorded the same way next; add each to `manifest.json`.
