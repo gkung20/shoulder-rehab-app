@@ -174,7 +174,7 @@ class Profile:
     slow_speech: bool = False       #   Willy speaks 20% slower
     subtitles: bool = False         #   every line Willy says also shows in his bubble
     auto_lite: bool = False         # the app switched to lite by itself because the PC was too slow
-    silhouette_body: str = "classic"  # body of the guide silhouette (SILHOUETTE_BODIES, Phase 11)
+    silhouette_body: str = "makehuman-male"  # body of the guide silhouette (CC0 default, Phase 11)
 
     @classmethod
     def load(cls, path=None):
@@ -212,7 +212,7 @@ class Profile:
         profile.pose_model = profile.pose_model if profile.pose_model in ("full", "lite") else None
         profile.auto_lite = profile.auto_lite is True
         profile.chattiness = profile.chattiness if profile.chattiness in ("lots", "normal", "little") else "normal"
-        profile.silhouette_body = profile.silhouette_body if profile.silhouette_body in SILHOUETTE_BODIES else "classic"
+        profile.silhouette_body = profile.silhouette_body if profile.silhouette_body in SILHOUETTE_BODIES else "makehuman-male"
         for name in ("large_text", "high_contrast", "slow_speech", "subtitles"):
             setattr(profile, name, getattr(profile, name) is True)
         total = profile.total_reps
@@ -248,6 +248,7 @@ class Profile:
     def save(self):
         """Best effort: a profile that cannot be written never stops the exercise."""
         path = getattr(self, "_path", None) or profile_path()
+        temporary = None
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".profile-", suffix=".json")
@@ -256,6 +257,8 @@ class Profile:
             os.replace(temporary, path)
             return True
         except OSError as error:
+            if temporary:
+                Path(temporary).unlink(missing_ok=True)
             print(f"[PROFIL] Impossible d'enregistrer le profil : {error}")
             return False
 

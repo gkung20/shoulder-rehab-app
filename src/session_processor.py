@@ -400,8 +400,10 @@ class SessionProcessor:
         if side_ok and elbow_ok and problem is None:
             angle = calculate_abduction_angle(pts[sh], pts[hip], pts[el])  # trunk line and upper arm
             nose = pts[I.NOSE]
-            if visible((I.NOSE,)) and abs(nose.x - pts[sh].x) > .02 and (pts[el].x - pts[sh].x) * (nose.x - pts[sh].x) < 0:
-                angle = 0.  # the arm goes behind the body: that is extension, not flexion
+            if (visible((I.NOSE,)) and abs(nose.x - pts[sh].x) > .02
+                    and pts[el].y > pts[sh].y
+                    and (pts[el].x - pts[sh].x) * (nose.x - pts[sh].x) < 0):
+                angle = 0.  # the arm goes behind the body below horizontal: extension, not flexion
             raw["abduction"] = angle
         if visible((sh, el, wr)) and calculate_distance_2d(pts[el], pts[wr]) > .02:
             raw["elbow"] = calculate_elbow_angle(pts[sh], pts[el], pts[wr])

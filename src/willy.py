@@ -104,6 +104,7 @@ class WillyGuide:
         self._mouth = "smile"
         self._last_time = None
         self._renders, self._render_bytes = OrderedDict(), 0  # recent renders, newest last
+        self._shadows = {}  # cached Gaussian-blurred shadow masks by (h, w, lift_step)
         # What Willy acts out for his current line (outside a running session, where he mirrors the patient).
         self._act = None
         self._act_since = 0.
@@ -410,14 +411,22 @@ class WillyGuide:
         return canvas[top:bottom, left:right]
 
     def _shadow(self, canvas, bob):
-        img, (x, y) = self.layers["body"]
-        feet_y = y + img.shape[0] - 6
-        cx = x + img.shape[1] / 2
-        lift = max(0., -bob) / 14.
-        axes = (int(img.shape[1] * (.42 - .08 * lift)), 13)
-        mask = np.zeros(canvas.shape[:2], np.float32)
-        cv2.ellipse(mask, (int(cx), int(feet_y)), axes, 0, 0, 360, .22 * (1 - .4 * lift), -1, cv2.LINE_AA)
-        mask = cv2.GaussianBlur(mask, (0, 0), 6)
+        h, w = canvas.shape[:2]
+        lift_step = int(round(max(0., -bob) / 14. * 10))
+        key = (h, w, lift_step)
+        mask = self._shadows.get(key)
+        if mask is None:
+            img, (x, y) = self.layers["body"]
+            feet_y = y + img.shape[0] - 6
+            cx = x + img.shape[1] / 2
+            lift = lift_step / 10.
+            axes = (int(img.shape[1] * (.42 - .08 * lift)), 13)
+            mask = np.zeros((h, w), np.float32)
+            cv2.ellipse(mask, (int(cx), int(feet_y)), axes, 0, 0, 360, .22 * (1 - .4 * lift), -1, cv2.LINE_AA)
+            mask = cv2.GaussianBlur(mask, (0, 0), 6)
+            if len(self._shadows) > 32:
+                self._shadows.clear()
+            self._shadows[key] = mask
         canvas[..., 3] = mask
         canvas[..., :3] = mask[..., None] * np.array((.12, .2, .2), np.float32)
 
@@ -425,8 +434,9 @@ class WillyGuide:
         """Willy fitted into width x height: straight-alpha RGBA uint8, transparent margins."""
         width, height = max(1, int(width)), max(1, int(height))
         pose = self.pose
+        # Quantize subtle idle bob/tilt so repeated poses hit the render cache.
         key = (width, height, pose.side, self._arm_layer("L", pose), self._arm_layer("R", pose),
-               self._head_layer(pose), round(pose.bob), round(pose.tilt, 1))
+               self._head_layer(pose), round(pose.bob), round(pose.tilt))
         cached = self._renders.get(key)
         if cached is not None:  # blinks, talking and bobbing come back to the same few poses
             self._renders.move_to_end(key)

@@ -12,6 +12,14 @@ from src import silhouette
 from src.silhouette import SilhouetteGuide, draw_silhouette, layout, patient_alignment, silhouette_coverage
 
 
+@pytest.fixture(autouse=True)
+def _use_classic_for_classic_constants():
+    previous = silhouette.current_body()
+    silhouette.use_body("classic")
+    yield
+    silhouette.use_body(previous)
+
+
 def _landmarks(width, height, scale=1., shift=0., mirror=True, side=None):
     """Shoulders placed relative to the silhouette, given in displayed-frame terms."""
     ideal = layout(width, height, side)

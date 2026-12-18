@@ -120,6 +120,17 @@ def test_an_arm_behind_the_body_is_not_a_flexion():
     assert frames[-1].metrics["abduction"] == pytest.approx(40, abs=.5)
 
 
+def test_overhead_flexion_slightly_behind_shoulder_is_not_clamped_to_zero():
+    processor = flexion_processor()
+    run(processor, REST)
+    # Arm raised high overhead (above shoulder, slightly behind vertical x) must keep its ~165° angle.
+    pts, world = side_body(165.)
+    sh = pts[I.RIGHT_SHOULDER]
+    pts[I.RIGHT_ELBOW] = Point2D(sh.x - .04, sh.y - .18, pts[I.RIGHT_ELBOW].visibility)
+    frames = feed(processor, [(pts, world)] * 20, start=2.)
+    assert frames[-1].metrics["abduction"] > 140.
+
+
 # ------------------------------------------------------------------ placement: side-on, the right side
 
 def test_facing_the_camera_asks_to_turn_side_on():

@@ -3,6 +3,7 @@
 Willy stands large on the left and talks in his bubble on the right; the buttons of the
 current step sit under the bubble. Everything is drawn at the window's real pixel size.
 """
+from functools import lru_cache
 from types import SimpleNamespace
 
 import cv2
@@ -37,12 +38,17 @@ def home_buttons(director):
     return buttons
 
 
-def _background(width, height):
+@lru_cache(maxsize=4)
+def _background_cached(width, height):
     top = np.array((247, 250, 249), np.float32)
     bottom = np.array((222, 238, 234), np.float32)
     t = np.linspace(0, 1, height, dtype=np.float32)[:, None, None]
     image = top * (1 - t) + bottom * t
     return Image.fromarray(np.repeat(image, width, axis=1).astype(np.uint8))
+
+
+def _background(width, height):
+    return _background_cached(width, height).copy()
 
 
 def render_home(director, guide=None, output_size=None, speaking=False):
