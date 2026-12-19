@@ -5,6 +5,7 @@ the same observed joints, phase, target and cue without influencing assessment.
 """
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
+import logging
 import math
 from types import SimpleNamespace
 from typing import Optional
@@ -74,6 +75,9 @@ SEATED_TILT_ALLOWANCE_DEG = 5.  # seated: shoulder-line tilt allowed before it c
 
 
 # Landmarks of each arm: shoulder, hip, elbow, wrist, ear.
+LOGGER = logging.getLogger(__name__)
+SIDE_LOG_EVERY_SEC = 2.  # side-on: how often the state is written to the log while it stays the same
+
 SIDES = {"left": (I.LEFT_SHOULDER, I.LEFT_HIP, I.LEFT_ELBOW, I.LEFT_WRIST, I.LEFT_EAR),
          "right": (I.RIGHT_SHOULDER, I.RIGHT_HIP, I.RIGHT_ELBOW, I.RIGHT_WRIST, I.RIGHT_EAR)}
 # Compensation measures, and their label when missing.
@@ -461,7 +465,16 @@ class SessionProcessor:
                                                     baseline.baseline_shoulder_width)
         blocked = ("EPAULES PRETES" if side_ok and problem is None and not elbow_ok else "POSITION A AJUSTER",
                    problem or (Cue.SHOULDERS_READY_SHOW_ELBOW if side_ok else Cue.SHOW_SIDE))
-        return self._count(frame, raw, baseline, raw["abduction"] is not None, blocked, "torso", now, dt, width, height)
+        result = self._count(frame, raw, baseline, raw["abduction"] is not None, blocked, "torso", now, dt, width, height)
+        self._log_side(result, now)
+        return result
+
+    def _log_side(self, frame, now):
+        """The side-on state in the log (confidences only, no image): when it changes, else every 2 s."""
+        state = (frame.status, getattr(frame.cue, "code", None))
+        if state != getattr(self, "_side_logged", None) or now - getattr(self, "_side_logged_at", -1e9) >= SIDE_LOG_EVERY_SEC:
+            self._side_logged, self._side_logged_at = state, now
+            LOGGER.info("Vue de profil %.1fs : %s / %s | %s", now, frame.status, state[1], frame.diagnostic)
 
     def _count(self, frame, raw, baseline, angle_ok, blocked, mode, now, dt, width, height):
         """Smooth the measures, then wait for calibration and rest, then count (both views).
