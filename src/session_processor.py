@@ -120,9 +120,10 @@ def side_check(landmarks, world_landmarks, width, height, arm, min_visibility):
 
 
 def seated_side_landmarks(landmarks, arm, min_visibility):
-    """Seated, side-on: the chair or table often hides the hip, and without it the trunk line is lost.
-    When the near-side hip is not seen, take it straight below the shoulder (the vertical), so the arm
-    angle is measured from the vertical. Returns (landmarks, True if the hip was replaced)."""
+    """Side-on: a chair, a table or the bottom of the picture often hides the hip, and without it the
+    trunk line is lost. When the near-side hip is not seen (the shoulder is), take it straight below
+    the shoulder (the vertical), so the arm angle is measured from the vertical; the trunk lean is then
+    not measured. Returns (landmarks, True if the hip was replaced)."""
     sh, hip = SIDES[arm][:2]
     hip_seen = (landmarks[hip].visibility >= min_visibility and 0 <= landmarks[hip].x <= 1
                 and 0 <= landmarks[hip].y <= 1)
@@ -147,9 +148,8 @@ def side_diagnostic(landmarks, arm, min_visibility, seated, replaced):
         return f"{name} {int(round(p.visibility * 100))}%{'' if ok else ' X'}{'' if inside else ' (hors cadre)'}"
     text = " | ".join((part("epaule", sh), part("hanche", hip), part("coude", el)))
     if replaced:
-        text += " | assis: verticale utilisee"
-    elif landmarks[hip].visibility < min_visibility and not seated:
-        text += " | hanche cachee ? reglages kine : Exercice assis"
+        text += (" | assis: verticale utilisee" if seated
+                 else " | hanche non vue : verticale utilisee (inclinaison non mesuree)")
     return text
 
 
@@ -173,6 +173,7 @@ class SessionProcessor:
         # beside the patient (flexion), the arm is the one nearest the camera.
         self.arm = "both" if self.exercise.both_arms else arm if arm in ("left", "right") else "right"
         self.side_view = self.exercise.side_view
+        self._hip_assumed = False
         self.rules_engine = rules_engine or RulesEngine(self.config)
         self.rules_engine.config = self.config
         self.session_id = uuid4().hex
@@ -322,9 +323,10 @@ class SessionProcessor:
             seated = bool(self.plan is not None and self.plan.seated)
             min_visibility = self.config.filtering.min_landmark_visibility
             used, replaced = (seated_side_landmarks(landmarks, self.arm, min_visibility)
-                              if seated and self.arm in SIDES else (landmarks, False))
+                              if self.arm in SIDES else (landmarks, False))
             if self.arm in SIDES:
                 frame.diagnostic = side_diagnostic(landmarks, self.arm, min_visibility, seated, replaced)
+            self._hip_assumed = replaced and not seated  # standing: no real hip, no lean measure; seated: upright by definition
             if replaced:
                 landmarks, pts = used, to_measurement_space(used, width, height)
             return self._process_side(frame, landmarks, world_landmarks, pts, now, dt, width, height)
@@ -452,7 +454,7 @@ class SessionProcessor:
             raw["abduction"] = angle
         if visible((sh, el, wr)) and calculate_distance_2d(pts[el], pts[wr]) > .02:
             raw["elbow"] = calculate_elbow_angle(pts[sh], pts[el], pts[wr])
-        if side_ok:
+        if side_ok and not self._hip_assumed:
             raw["lean"] = calculate_trunk_lean(pts[sh], pts[sh], pts[hip], pts[hip])  # forward or back
         if baseline.is_calibrated and baseline.baseline_ear_shoulder_dist is not None and visible((ear, sh)):
             raw["shrug"] = calculate_shoulder_shrug(pts[ear], pts[sh], baseline.baseline_ear_shoulder_dist,

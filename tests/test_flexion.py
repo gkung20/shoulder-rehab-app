@@ -161,8 +161,10 @@ def test_a_hidden_side_or_elbow_is_asked_for():
     run(processor, REST)
     frames = feed(processor, [with_point(side_body(0.), I.RIGHT_ELBOW, visibility=.1)] * 3, start=2.)
     assert frames[-1].status == "EPAULES PRETES" and frames[-1].cue.code == Cue.SHOULDERS_READY_SHOW_ELBOW
-    frames = feed(processor, [side_body(0., shift_y=.4)] * 3, start=3.)  # the hip below the picture
-    assert frames[-1].status == "POSITION A AJUSTER" and frames[-1].cue.code == Cue.SHOW_SIDE
+    # The hip below the picture: the arm is measured from the vertical, the lean is not measured.
+    frames = feed(processor, [side_body(0., shift_y=.4)] * 3, start=3.)
+    assert frames[-1].status == "MESURES PARTIELLES" and frames[-1].metrics["lean"] is None
+    assert "verticale utilisee" in frames[-1].diagnostic
 
 
 def test_the_side_silhouette_first_checks_the_side_seen():
@@ -463,10 +465,18 @@ def test_seated_side_on_uses_the_vertical_when_the_hip_is_hidden():
     assert "assis: verticale utilisee" in frames[-1].diagnostic
 
 
-def test_standing_side_on_with_the_hip_hidden_still_asks_for_the_side_and_says_why():
-    frames = feed(flexion_processor(), _hip_hidden([0.] * 5))
+def test_standing_side_on_with_the_hip_hidden_is_tracked_from_the_vertical_without_the_lean():
+    frames = feed(flexion_processor(), _hip_hidden(REST + one_rep() * 2))
+    evaluations = [f.new_evaluation for f in frames if f.new_evaluation]
+    assert len(evaluations) == 2 and evaluations[0].metrics.peak_abduction_deg == pytest.approx(95, abs=2)
+    assert "tronc" in evaluations[0].metrics.missing_metrics  # the lean could not be measured
+    assert "hanche 10% X" in frames[-1].diagnostic and "verticale utilisee" in frames[-1].diagnostic
+
+
+def test_nothing_is_tracked_when_the_shoulder_is_hidden_too():
+    pose = [with_point(with_point(side_body(0.), I.RIGHT_HIP, visibility=.1), I.RIGHT_SHOULDER, visibility=.1)]
+    frames = feed(flexion_processor(), pose * 5)
     assert frames[-1].cue.code == Cue.SHOW_SIDE
-    assert "hanche 10% X" in frames[-1].diagnostic and "Exercice assis" in frames[-1].diagnostic
 
 
 def test_the_diagnostic_lists_what_is_seen_and_is_empty_front_on():
