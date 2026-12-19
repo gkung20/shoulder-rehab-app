@@ -375,6 +375,18 @@ def _silhouette_labels(p,guide_text,placement_at=(46,144),instruction_at=(446,54
 IN_STAGE_BUTTONS=("silhouette","replay_tour")
 
 
+def _draw_diagnostic(video,text):
+    """Side-on: what the camera sees of the shoulder, hip and elbow (details view), after any mirroring."""
+    if not text:
+        return
+    scale=max(.5,video.shape[0]/900.)
+    thickness=max(1,int(round(scale*2)))
+    (_,text_h),_=cv2.getTextSize(text,cv2.FONT_HERSHEY_SIMPLEX,scale,thickness)
+    y=video.shape[0]-int(text_h*1.2)
+    cv2.putText(video,text,(14,y),cv2.FONT_HERSHEY_SIMPLEX,scale,(0,0,0),thickness+2,cv2.LINE_AA)
+    cv2.putText(video,text,(14,y),cv2.FONT_HERSHEY_SIMPLEX,scale,(255,255,255),thickness,cv2.LINE_AA)
+
+
 @lru_cache(maxsize=16)
 def _chrome(width,height,lang,mode,arm,audio_enabled,details,help_visible,silhouette,results,show_controls,
             full_camera=False,access=None):
@@ -433,6 +445,7 @@ def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_ena
         draw_skeleton(video,analysis.landmarks,processor.arm,None)
         if mirror:
             video=cv2.flip(video,1)
+        _draw_diagnostic(video,getattr(analysis,"diagnostic",""))
     elif mirror:
         video=cv2.flip(camera_frame,1)
     else:
@@ -613,6 +626,7 @@ def _render_full_camera(camera_frame,analysis,processor,output_size,*,mirror,mod
         draw_skeleton(video,analysis.landmarks,processor.arm,None)
         if mirror:
             video=cv2.flip(video,1)
+        _draw_diagnostic(video,getattr(analysis,"diagnostic",""))
     elif mirror:
         video=cv2.flip(camera_frame,1)
     else:

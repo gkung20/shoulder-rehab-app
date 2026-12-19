@@ -6,6 +6,7 @@ the same observed joints, phase, target and cue without influencing assessment.
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 import math
+from types import SimpleNamespace
 from typing import Optional
 from uuid import uuid4
 
@@ -38,6 +39,7 @@ class FrameAnalysis:
     missing_metrics: tuple = ()
     angle_reference: str = "torso"
     world_landmarks: list = field(default_factory=list)  # Fresh estimated depth, optional for rendering.
+    diagnostic: str = ""  # side-on: which points the camera sees (shown with the details view)
 
 
 def repetition_log(evaluation):
@@ -67,6 +69,7 @@ CALIBRATION_MARGIN_DEG = 15.  # calibration accepts a resting arm up to target m
 REST_MARGIN_DEG = 8.          # rest threshold = resting angle + 8 deg
 RISE_MARGIN_DEG = 7.          # rise threshold = rest threshold + 7 deg
 TARGET_GAP_DEG = 10.          # the rise threshold stays at least 10 deg below the target
+SEATED_TRUNK_LENGTH = .30       # seated side-on: the hip is taken this far (image height) below the shoulder
 SEATED_TILT_ALLOWANCE_DEG = 5.  # seated: shoulder-line tilt allowed before it counts as leaning
 
 
@@ -114,6 +117,40 @@ def side_check(landmarks, world_landmarks, width, height, arm, min_visibility):
     if not side_ok or not nearest_camera(landmarks, world_landmarks, sh, far_sh):
         return Cue.WRONG_SIDE, side_ok, elbow_ok       # the other arm is the one the camera sees
     return None, side_ok, elbow_ok
+
+
+def seated_side_landmarks(landmarks, arm, min_visibility):
+    """Seated, side-on: the chair or table often hides the hip, and without it the trunk line is lost.
+    When the near-side hip is not seen, take it straight below the shoulder (the vertical), so the arm
+    angle is measured from the vertical. Returns (landmarks, True if the hip was replaced)."""
+    sh, hip = SIDES[arm][:2]
+    hip_seen = (landmarks[hip].visibility >= min_visibility and 0 <= landmarks[hip].x <= 1
+                and 0 <= landmarks[hip].y <= 1)
+    shoulder_seen = (landmarks[sh].visibility >= min_visibility and 0 <= landmarks[sh].x <= 1
+                     and 0 <= landmarks[sh].y <= 1)
+    if hip_seen or not shoulder_seen:
+        return landmarks, False
+    replaced = list(landmarks)
+    replaced[hip] = SimpleNamespace(x=landmarks[sh].x, y=min(.98, landmarks[sh].y + SEATED_TRUNK_LENGTH),
+                                    z=getattr(landmarks[sh], "z", 0.), visibility=1., presence=1.)
+    return replaced, True
+
+
+def side_diagnostic(landmarks, arm, min_visibility, seated, replaced):
+    """One line saying what the side-on view sees: confidence of the near shoulder, hip and elbow."""
+    sh, hip, el = SIDES[arm][:3]
+
+    def part(name, index):
+        p = landmarks[index]
+        inside = 0 <= p.x <= 1 and 0 <= p.y <= 1
+        ok = p.visibility >= min_visibility and inside
+        return f"{name} {int(round(p.visibility * 100))}%{'' if ok else ' X'}{'' if inside else ' (hors cadre)'}"
+    text = " | ".join((part("epaule", sh), part("hanche", hip), part("coude", el)))
+    if replaced:
+        text += " | assis: verticale utilisee"
+    elif landmarks[hip].visibility < min_visibility and not seated:
+        text += " | hanche cachee ? reglages kine : Exercice assis"
+    return text
 
 
 def shoulder_line_tilt(left, right):
@@ -282,6 +319,14 @@ class SessionProcessor:
 
         pts = to_measurement_space(landmarks, width, height)
         if self.side_view:
+            seated = bool(self.plan is not None and self.plan.seated)
+            min_visibility = self.config.filtering.min_landmark_visibility
+            used, replaced = (seated_side_landmarks(landmarks, self.arm, min_visibility)
+                              if seated and self.arm in SIDES else (landmarks, False))
+            if self.arm in SIDES:
+                frame.diagnostic = side_diagnostic(landmarks, self.arm, min_visibility, seated, replaced)
+            if replaced:
+                landmarks, pts = used, to_measurement_space(used, width, height)
             return self._process_side(frame, landmarks, world_landmarks, pts, now, dt, width, height)
         arms = ("left", "right") if self.arm == "both" else (self.arm,)
         sh, hip, el, wr, ear = SIDES[arms[0]]

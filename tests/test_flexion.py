@@ -445,3 +445,42 @@ def test_the_tour_sets_the_camera_up_beside_the_patient(tmp_path):
     h.until("S4.09", seconds=8)
     h.until("S4.10")  # the silhouette's button, side-on too
     assert not d.wants_tracking
+
+
+# ------------------------------------------------------------------ seated: the chair hides the hip
+
+
+def _hip_hidden(angles):
+    return [with_point(side_body(angle), I.RIGHT_HIP, visibility=.1) for angle in angles]
+
+
+def test_seated_side_on_uses_the_vertical_when_the_hip_is_hidden():
+    processor = flexion_processor(seated=True)
+    frames = feed(processor, _hip_hidden(REST + one_rep() * 2))
+    evaluations = [f.new_evaluation for f in frames if f.new_evaluation]
+    assert len(evaluations) == 2 and all(e.is_correct for e in evaluations)
+    assert evaluations[0].metrics.peak_abduction_deg == pytest.approx(95, abs=2)
+    assert "assis: verticale utilisee" in frames[-1].diagnostic
+
+
+def test_standing_side_on_with_the_hip_hidden_still_asks_for_the_side_and_says_why():
+    frames = feed(flexion_processor(), _hip_hidden([0.] * 5))
+    assert frames[-1].cue.code == Cue.SHOW_SIDE
+    assert "hanche 10% X" in frames[-1].diagnostic and "Exercice assis" in frames[-1].diagnostic
+
+
+def test_the_diagnostic_lists_what_is_seen_and_is_empty_front_on():
+    frames, _ = run(flexion_processor(), [0.] * 3)
+    assert all(part in frames[-1].diagnostic for part in ("epaule", "hanche", "coude"))
+    assert "X" not in frames[-1].diagnostic
+    front = SessionProcessor(config(), "right").process(*body(0.), WIDTH, HEIGHT, 0.)
+    assert front.diagnostic == ""
+
+
+def test_the_diagnostic_is_drawn_on_the_picture_and_nothing_when_empty():
+    from src.dashboard import _draw_diagnostic
+    video = np.zeros((480, 640, 3), np.uint8)
+    _draw_diagnostic(video, "")
+    assert not video.any()
+    _draw_diagnostic(video, "epaule 90% | hanche 10% X | coude 80%")
+    assert video[-60:].any() and not video[:300].any()

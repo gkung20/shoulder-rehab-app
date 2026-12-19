@@ -392,3 +392,13 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
 - Slow speech (accessibility) skips the clips: a recording cannot be slowed.
 - The clips come from ElevenLabs' free plan: **test files, non-commercial** (licences.md B7).
   Sections E1 to E5 followed on 19 Dec (77 clips, voice Horatius again). On 19 Dec Marwane recorded the rest himself (folder part3): E5.20, E5.21, E6 to E9, 33 clips. **Not recorded:** E6.07, E6.14, E6.15 (no file), and the lines with a variable, whose clip says one fixed value (S3.03, S7.15, S8.06-S8.09; E6.01, E6.09, E6.10 were left out because the number said in the clip is not known). Add each clip to `manifest.json`.
+
+## Side-on view while seated, and a diagnostic line (19 Dec 2026)
+
+- Arm forward (camera beside the patient) needed the near-side hip. A chair or table hides it, and the app
+  then asked for "Show the elbow / the side". With the physio's **Exercice assis** setting on, a hidden hip is
+  replaced by a point straight below the shoulder, so the angle is measured **from the vertical** (less
+  precise than the trunk line; the patient must sit upright). Standing, nothing changes.
+- In the details view (key D) the camera picture now shows, side-on, the confidence of the shoulder, hip and
+  elbow (`epaule 92% | hanche 41% X | coude 88%`), and says when the seated setting would help.
+
