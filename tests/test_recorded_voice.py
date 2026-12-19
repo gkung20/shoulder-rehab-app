@@ -53,13 +53,15 @@ def test_the_fixed_english_lines_of_sections_one_to_eight_are_recorded():
     assert len(missing) <= 5, missing
 
 
-def test_the_fixed_english_lines_of_the_every_visit_sections_are_recorded_except_two():
+def test_the_fixed_english_lines_of_the_every_visit_sections_are_recorded():
     script = WillyScript()
-    fixed = [line_id for line_id in script.ids("E") if line_id[1] in "12345" and "{" not in script.entries[line_id]["en"]
+    fixed = [line_id for line_id in script.ids("E") if "{" not in script.entries[line_id]["en"]
              and not script.entries[line_id].get("one")]
     missing = {line_id for line_id in fixed if speech._clip_key(script.text(line_id, "en")) not in CLIPS}
-    # E5.20 and E5.21 wait for credits (18-19 Dec 2026); the rest of E1 to E5 is recorded.
-    assert missing <= {"E5.20", "E5.21"}, missing
+    # Not recorded yet: E6.07, E6.14 and E6.15 (no file was given for them).
+    assert missing <= {"E6.07", "E6.14", "E6.15"}, sorted(missing)
+    for line_id in ("E1.02", "E5.20", "E5.21", "E7.03", "E9.12"):
+        assert speech._clip_key(script.text(line_id, "en")) in CLIPS, line_id
 
 
 def test_a_recorded_sentence_plays_its_clip_and_others_use_the_synthetic_voice(tmp_path, monkeypatch):
