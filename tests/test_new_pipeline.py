@@ -262,3 +262,34 @@ def test_calibration_cue_snapshot_voice_dedup_and_seated_silhouette(tmp_path):
         assert np.count_nonzero(front_img) > 0 and np.count_nonzero(side_img) > 0
     finally:
         ctrl.close()
+
+
+def test_the_web_flow_writes_reps_and_side_view_lines_in_the_journal(tmp_path, monkeypatch):
+    """Merge (trap 10): Marwane's journal lines (mouvement.reps, mouvement.profil,
+    mouvement.calibration) still reach the journal file in Zakaria's web flow, once Uvicorn has
+    applied its own logging configuration (no server is started here)."""
+    import uvicorn
+    from src import app_log
+    from src.web_server import create_app
+    monkeypatch.setenv("MOUVEMENT_EXPORT_DIR", str(tmp_path / "exports"))
+    journal = app_log.setup(tmp_path / "logs", console=False)
+    ctrl = RehabController(_quick_config(), use_hardware=False, base_dir=tmp_path)
+    try:
+        uvicorn.Config(create_app(ctrl), host="127.0.0.1", port=8000, log_level="warning").configure_logging()
+        ctrl.login_with_code("123456")
+        ctrl.submit_pain_before(2)
+        ctrl.start_current_exercise()                      # 1. abduction, facing the camera
+        t = _calibrate(ctrl, lambda a: body(a), 0.0)
+        t = _feed_rep(ctrl, lambda a: body(a), 36.0, t, hide_wrist=True)
+        t = _feed_rep(ctrl, lambda a: body(a), 37.0, t, hide_wrist=True)
+        ctrl.start_current_exercise()                      # 2. flexion side-on, seated: no hip
+        t = _calibrate(ctrl, lambda a: side_body(a), t, hide_hips=True)
+        _feed_rep(ctrl, lambda a: side_body(a), 40.0, t, hide_wrist=True, hide_hips=True)
+        journal.handler.flush()
+        text = (tmp_path / "logs" / "mouvement.log").read_text(encoding="utf-8")
+        assert "Repetition 1 comptee : pic " in text and "reference vertical" in text   # mouvement.reps
+        assert "Vue de profil" in text and "verticale utilisee" in text                 # mouvement.profil
+        assert "Calibration de profil" in text                                          # mouvement.calibration
+    finally:
+        ctrl.close()
+        app_log.stop()

@@ -131,6 +131,23 @@ def test_overhead_flexion_slightly_behind_shoulder_is_not_clamped_to_zero():
     assert frames[-1].metrics["abduction"] > 140.
 
 
+def test_overhead_flexion_without_the_hip_is_not_clamped_either():
+    """Merge (trap 7): Marwane's guard (extension only below the horizontal) inside Zakaria's
+    vertical reference, seated with the hip hidden."""
+    processor = flexion_processor(seated=True)
+    feed(processor, [with_point(side_body(0.), I.RIGHT_HIP, visibility=.1)] * 40)
+    pts, world = with_point(side_body(165.), I.RIGHT_HIP, visibility=.1)
+    sh = pts[I.RIGHT_SHOULDER]
+    pts[I.RIGHT_ELBOW] = Point2D(sh.x - .04, sh.y - .18, pts[I.RIGHT_ELBOW].visibility)
+    frames = feed(processor, [(pts, world)] * 20, start=2.)
+    assert frames[-1].angle_reference == "vertical" and frames[-1].metrics["abduction"] > 140.
+    # Below the horizontal and behind the body it is still an extension, counted as 0.
+    pts, world = with_point(side_body(0.), I.RIGHT_HIP, visibility=.1)
+    pts[I.RIGHT_ELBOW] = Point2D(sh.x - .08, sh.y + .12, pts[I.RIGHT_ELBOW].visibility)
+    frames = feed(processor, [(pts, world)] * 5, start=4.)
+    assert frames[-1].metrics["abduction"] == 0.
+
+
 # ------------------------------------------------------------------ placement: side-on, the right side
 
 def test_facing_the_camera_asks_to_turn_side_on():
@@ -272,6 +289,33 @@ def test_side_calibration_accepts_the_jitter_of_a_still_patient_and_refuses_real
     run(swinging, [0., 20.] * 30)
     assert not swinging.calibrator.calibrated_data.is_calibrated
     assert swinging.calibrator.status_code in (Cue.CAL_MOVED, Cue.CAL_HOLD_STILL)
+
+
+def test_side_calibration_without_the_hip_tolerates_jitter_and_never_judges_the_lean(caplog):
+    """Merge of Marwane's jitter tolerance with Zakaria's optional hip: seated at a desk, the hip is
+    hidden; the landmark noise and a lone stray frame are tolerated, the reference is the vertical
+    and the lean (None) is never compared with the limit."""
+    import logging
+    processor = flexion_processor(seated=True)
+    angles = [3.5, 8., 12.5, 8.] * 15
+    angles[17] = 40.  # a single flick of the elbow
+    poses = [with_point(side_body(angle), I.RIGHT_HIP, visibility=.1) for angle in angles]
+    with caplog.at_level(logging.INFO, logger="mouvement.calibration"):
+        frames = feed(processor, poses)
+    data = processor.calibrator.calibrated_data
+    assert data.is_calibrated and data.reference_mode == "vertical" and data.baseline_trunk_lean_deg is None
+    assert processor.resting_angle == pytest.approx(8., abs=1.5)
+    assert not any(frame.cue.code in (Cue.CAL_STRAIGHTEN, Cue.CAL_MOVED) for frame in frames)
+    assert "hanche non vue : reference verticale" in caplog.text
+    # Leaning back cannot be seen without the hip: it is not judged (no "straighten up" refusal).
+    leaning = flexion_processor(seated=True)
+    frames = feed(leaning, [with_point(side_body(0., lean=25.), I.RIGHT_HIP, visibility=.1)] * 40)
+    assert leaning.calibrator.calibrated_data.is_calibrated
+    assert not any(frame.cue.code == Cue.CAL_STRAIGHTEN for frame in frames)
+    # A real movement without the hip is still refused.
+    swinging = flexion_processor(seated=True)
+    feed(swinging, [with_point(side_body(angle), I.RIGHT_HIP, visibility=.1) for angle in [0., 20.] * 30])
+    assert not swinging.calibrator.calibrated_data.is_calibrated
 
 
 def test_a_counted_repetition_and_an_ignored_gesture_are_written_in_the_journal(caplog):
@@ -568,14 +612,23 @@ def test_standing_side_on_with_the_hip_hidden_is_tracked_from_the_vertical_witho
     frames = feed(flexion_processor(), _hip_hidden(REST + one_rep() * 2))
     evaluations = [f.new_evaluation for f in frames if f.new_evaluation]
     assert len(evaluations) == 2 and evaluations[0].metrics.peak_abduction_deg == pytest.approx(95, abs=2)
-    assert "tronc" in evaluations[0].metrics.missing_metrics  # the lean could not be measured
+    # Changed in the merge (Zakaria first, MERGE_NOTES.md): without the hip the lean is "not
+    # measured" (Zakaria's unmeasured "tronc", the repetition can be CORRECT), no longer "missing".
+    # The physiotherapist still sees it: blank in the log, named in the diagnostic line.
+    assert evaluations[0].metrics.angle_reference == "vertical"
+    assert repetition_log(evaluations[0])["inclinaison_max_deg"] is None
     assert "hanche 10% X" in frames[-1].diagnostic and "verticale utilisee" in frames[-1].diagnostic
+    assert "inclinaison non mesuree" in frames[-1].diagnostic
 
 
 def test_nothing_is_tracked_when_the_shoulder_is_hidden_too():
-    pose = [with_point(with_point(side_body(0.), I.RIGHT_HIP, visibility=.1), I.RIGHT_SHOULDER, visibility=.1)]
+    # Changed in the merge: with Zakaria's min_landmark_visibility of .45 (Marwane's tuning was .60),
+    # the far side at .5 counts as seen and the cue is "wrong side"; the far side is hidden here too.
+    near_hidden = with_point(side_body(0., far_visibility=.1), I.RIGHT_HIP, visibility=.1)
+    pose = [with_point(near_hidden, I.RIGHT_SHOULDER, visibility=.1)]
     frames = feed(flexion_processor(), pose * 5)
     assert frames[-1].cue.code == Cue.SHOW_SIDE
+    assert all(frame.metrics.get("abduction") is None for frame in frames)
 
 
 def test_the_diagnostic_lists_what_is_seen_and_is_empty_front_on():

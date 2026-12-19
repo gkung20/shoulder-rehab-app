@@ -244,3 +244,14 @@ def test_a_peak_above_the_physios_upper_target_is_flagged_even_below_the_live_wa
     assert result.is_correct is False and any("Elevation" in r for r in result.reasons)
     inside = RepetitionMetrics(2, "right", 99.0, True, 2.0, 1.0, 2.0, 5.0, 2.0, 0.02, 175.0)
     assert test_engine.evaluate_repetition(inside).is_correct is True
+
+
+def test_progressive_rom_leaves_the_upper_target_unjudged_on_purpose(test_engine):
+    """Merge (trap 8): Marwane's upper-target report applies to the fixed clinical target only.
+    Zakaria's progressive range of motion records the patient's own peak: neither the minimum nor
+    the maximum target is judged there, so the same peak is flagged in one mode and not the other."""
+    over = RepetitionMetrics(1, "right", 120.0, True, 2.0, 1.0, 2.0, 5.0, 2.0, 0.02, 175.0)
+    assert any("Elevation" in r for r in test_engine.evaluate_repetition(over).reasons)
+    progressive = RulesEngine(config=test_engine.config, progressive_rom=True)
+    result = progressive.evaluate_repetition(over)
+    assert not any("Elevation" in r for r in result.reasons) and result.is_correct
