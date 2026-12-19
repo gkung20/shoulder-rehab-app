@@ -405,3 +405,13 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
   nothing changes: "Show your side".
 - In the details view (key D) the camera picture shows, side-on, the confidence of the shoulder, hip and
   elbow (`epaule 92% | hanche 41% X | coude 88%`) and says when the vertical is used.
+
+## Side-on view: the patient lock no longer loses the patient
+
+The journal from the real camera (19 Dec) showed the side-on calibration restarting and gaps of 4 to 9 s
+with no analysis at all. Cause: the person lock (Phase 5.3) needs both shoulders clearly seen and a
+stable shoulder width. Side-on, the far shoulder hides behind the near one and the width changes as the
+arm moves, so the lock refused the patient and nothing was analysed.
+Fix: while the camera is beside the patient (`processor.side_view`), the lock follows the trunk of the
+best-seen side (shoulder and hip, or the shoulder alone) and compares sizes only when both are known.
+Front-on behaviour is unchanged. Two new tests in `tests/test_person_lock.py`.

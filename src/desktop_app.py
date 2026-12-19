@@ -478,7 +478,7 @@ class App:
         self.pain_rest_until = None  # the minute of rest after "J'ai mal"
         self.gesture = HandRaise()   # free hand above the head: pause/resume, Next/OK
         self.hands_free = False      # the current pause was made from a distance: watch for "resume"
-        self.person_lock = PersonLock()
+        self.person_lock = PersonLock(side_on=lambda: getattr(self.processor, "side_view", False))
         self.camera_lost_since = None
         self.log = None    # the session being recorded (src.session_store.SessionLog)
         self.last_record = None
