@@ -246,6 +246,38 @@ def test_side_calibration_refuses_a_raised_arm_or_a_lean():
     assert not processor.calibrator.calibrated_data.is_calibrated
 
 
+def test_side_calibration_ignores_a_lone_stray_frame():
+    """A still person's landmarks jitter side-on: one frame past the limit is not a movement."""
+    processor = flexion_processor()
+    angles = [0.] * 40
+    angles[10] = 40.      # a single flick of the elbow
+    angles[20] = 38.
+    run(processor, angles)
+    assert processor.calibrator.calibrated_data.is_calibrated  # no restart, no refusal
+
+
+def test_side_calibration_accepts_the_jitter_of_a_still_patient_and_refuses_real_movement():
+    processor = flexion_processor()
+    jitter = [3.5, 8., 12.5, 8.] * 15  # resting at 8 degrees, 3.2 degrees of landmark noise (the front-on limit is 3)
+    run(processor, jitter)
+    assert processor.calibrator.calibrated_data.is_calibrated
+    assert processor.resting_angle == pytest.approx(8., abs=1.5)
+    # The arm swinging between 0 and 20 degrees is a movement, not a rest.
+    swinging = flexion_processor()
+    run(swinging, [0., 20.] * 30)
+    assert not swinging.calibrator.calibrated_data.is_calibrated
+    assert swinging.calibrator.status_code in (Cue.CAL_MOVED, Cue.CAL_HOLD_STILL)
+
+
+def test_side_calibration_writes_its_spread_in_the_journal(caplog):
+    import logging
+    processor = flexion_processor()
+    with caplog.at_level(logging.INFO, logger="mouvement"):
+        run(processor, REST)
+    lines = [r.getMessage() for r in caplog.records if r.name == "mouvement.calibration"]
+    assert len(lines) == 1 and "ecart-type" in lines[0] and "images" in lines[0]
+
+
 def test_leaning_back_is_flagged_live_and_after_the_movement():
     processor = flexion_processor()
     run(processor, REST)

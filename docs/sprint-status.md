@@ -415,3 +415,17 @@ arm moves, so the lock refused the patient and nothing was analysed.
 Fix: while the camera is beside the patient (`processor.side_view`), the lock follows the trunk of the
 best-seen side (shoulder and hip, or the shoulder alone) and compares sizes only when both are known.
 Front-on behaviour is unchanged. Two new tests in `tests/test_person_lock.py`.
+
+## Side-on calibration that finishes
+
+The second journal (19 Dec, 15:01) showed the side-on calibration restarting every ~6 s and never ending,
+even with the patient detected at 90-100%. Two rules built for the front view were too strict side-on,
+where the hip and the elbow are inferred and jitter more:
+- one single frame with the arm above the rest limit (or the trunk past the lean limit) restarted the
+  3 s; now it takes 3 frames in a row (`SIDE_STRAY_FRAMES`);
+- the spread (trunk length, arm angle, trunk lean) was judged on every frame with a 3 degree limit; now
+  the extreme tenth of the frames at each end is ignored and the limits are 4 degrees and 8% (front-on
+  unchanged: 3 degrees and the config value).
+A real movement is still refused (a test swings the arm between 0 and 20 degrees).
+Each finished window writes its spread to the journal (logger `mouvement.calibration`): number of frames,
+trunk, angle and lean spreads with their limits; a restart for a raised arm or a lean writes its value.

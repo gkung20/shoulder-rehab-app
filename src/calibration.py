@@ -1,5 +1,6 @@
 """Stable rest calibration using the same frame clock for camera and video."""
 from dataclasses import dataclass
+import logging
 import math
 import time
 from typing import Optional
@@ -12,6 +13,16 @@ from src.cues import Cue, text as cue_text
 # gives the scale instead, times the usual shoulder-width-to-trunk ratio, so the shrug threshold
 # keeps its meaning.
 SIDE_SCALE = .75
+
+# Side-on, the landmarks of a still person jitter more than front-on (the hip and the elbow are
+# inferred, not seen head-on): a lone frame past the limits is not a movement, a few in a row are,
+# and the spread is judged without the extreme tenth of the frames (Phase 10.1, field test).
+SIDE_STRAY_FRAMES = 3     # this many frames in a row past the rest limits restart the calibration
+SIDE_TRIM = .1            # fraction of the frames ignored at each end when measuring the spread
+SIDE_MAX_STD_DEG = 4.     # spread of the arm angle and of the trunk lean (front-on: 3)
+SIDE_MAX_VARIANCE_RATIO = .08  # spread of the trunk length, relative (front-on: from the config)
+
+LOGGER = logging.getLogger("mouvement.calibration")  # under "mouvement": it reaches the journal file
 
 
 @dataclass
@@ -37,6 +48,7 @@ class CalibrationManager:
         self.max_lean_deg = max_lean_deg
         self._is_calibrating = False
         self._active_arm = "right"
+        self._stray = 0
         self._start_time: Optional[float] = None
         self._now = None
         self._explicit_clock = False
@@ -63,6 +75,7 @@ class CalibrationManager:
         self._now = timestamp_sec if self._explicit_clock else time.perf_counter()
         self._start_time = self._now
         self._samples.clear()
+        self._stray = 0
         # Previous baselines must never survive a failed recalibration or arm switch.
         self.calibrated_data = CalibrationData(arm=arm)
         self._set(Cue.CAL_SHOW_SIDE_REST if self.view == "side" else Cue.CAL_SHOW_SHOULDERS_REST)
@@ -76,6 +89,7 @@ class CalibrationManager:
 
     def _reject(self, code):
         self._samples.clear()
+        self._stray = 0
         self._start_time = self._now
         return False, self._set(code)
 
@@ -150,10 +164,16 @@ class CalibrationManager:
         angle = (calculate_abduction_angle(landmarks[sh], landmarks[hip], landmarks[el])
                  if are_landmarks_visible([landmarks[el]], self.min_visibility) else None)
         lean = calculate_trunk_lean(landmarks[sh], landmarks[sh], landmarks[hip], landmarks[hip])
-        if angle is not None and angle > self.rest_threshold_deg:
-            return self._reject(Cue.CAL_LOWER_ARM)
-        if lean > self.max_lean_deg:
-            return self._reject(Cue.CAL_STRAIGHTEN)
+        arm_up = angle is not None and angle > self.rest_threshold_deg
+        if arm_up or lean > self.max_lean_deg:
+            self._stray += 1
+            if self._stray >= SIDE_STRAY_FRAMES:
+                LOGGER.info("Calibration de profil : %s (angle du bras %s, inclinaison %.1f)",
+                            "bras leve" if arm_up else "buste penche",
+                            "?" if angle is None else "%.1f" % angle, lean)
+                return self._reject(Cue.CAL_LOWER_ARM if arm_up else Cue.CAL_STRAIGHTEN)
+            return False, self.status_message  # a lone frame: not kept, not a restart
+        self._stray = 0
         self._samples.append((ear_dist, trunk * SIDE_SCALE, angle, lean))
         progress, remaining = self.get_progress()
         self._set(Cue.CAL_HOLD_STILL, remaining=remaining)
@@ -165,16 +185,27 @@ class CalibrationManager:
         if len(self._samples) < 15:
             self._set(Cue.CAL_SAMPLES, count=len(self._samples))
             return False, self.status_message
+        side = self.view == "side"
         means, stds = [], []
         for i in range(4):
             values = [s[i] for s in self._samples if s[i] is not None]
             complete = len(values) == len(self._samples)
+            if complete and side:  # judge the spread without the extreme frames
+                values = sorted(values)
+                cut = int(len(values) * SIDE_TRIM)
+                values = values[cut:len(values) - cut] or values
             mean = sum(values) / len(values) if complete else None
             means.append(mean)
             stds.append(math.sqrt(sum((v-mean)**2 for v in values) / len(values)) if complete else 0.)
-        if means[0] is not None and stds[0] / means[1] > self.max_variance_ratio:
+        max_ratio = SIDE_MAX_VARIANCE_RATIO if side else self.max_variance_ratio
+        max_std = SIDE_MAX_STD_DEG if side else 3
+        if side:
+            LOGGER.info("Calibration de profil : %d images, ecart-type tronc %.3f / angle %.1f / inclinaison %.1f "
+                        "(limites %.2f / %.0f / %.0f)", len(self._samples), stds[1] / means[1], stds[2], stds[3],
+                        max_ratio, max_std, max_std)
+        if means[0] is not None and stds[0] / means[1] > max_ratio:
             means[0] = None  # An unstable optional ear disables shrug; it cannot block startup.
-        if (stds[1] / means[1] > self.max_variance_ratio or stds[2] > 3 or stds[3] > 3):
+        if (stds[1] / means[1] > max_ratio or stds[2] > max_std or stds[3] > max_std):
             return self._reject(Cue.CAL_MOVED)
         mode = "torso" if means[3] is not None else "shoulders"
         angles = sorted(sample[2] for sample in self._samples if sample[2] is not None)
