@@ -17,7 +17,14 @@ from src.geometry import calculate_trajectory_smoothness
 # not a repetition: it is ignored, not counted and not judged. A patient who cannot reach the target
 # still counts: the minimum peak follows the plan's own thresholds (default 32 -> 80: 51 degrees).
 ATTEMPT_PEAK_SHARE = .4   # of the way from the rising threshold to the minimum target
-ATTEMPT_MIN_SEC = 1.0     # total time of the movement (rise + hold + descent)
+ATTEMPT_MIN_SEC = 1.0     # total time of the movement (rise + hold + descent), in both modes
+# Progressive range of motion has no target: the patient's own maximum is the goal, and the rising
+# threshold follows their calibrated rest (rest + 6, rise = rest + 5, from 19 degrees). There a gesture
+# is an attempt when it holds at its own maximum (the protocol's "hold at your max", however small the
+# range: a stiff shoulder peaking at 30 degrees counts), or when it rises this far above the rising
+# threshold without the hold (counted, and judged "hold too short" afterwards). A placeholder like
+# the other thresholds: to be confirmed with the physiotherapist.
+PROGRESSIVE_MIN_EXCURSION_DEG = 10.
 
 LOGGER = logging.getLogger("mouvement.reps")  # under "mouvement": it reaches the journal file
 
@@ -82,8 +89,19 @@ class RepetitionStateMachine:
 
     @property
     def min_attempt_peak_deg(self):
-        """The lowest peak of a gesture that counts as an attempt."""
+        """The lowest peak of a gesture that counts as an attempt (progressive range of motion:
+        without holding at its maximum; a held gesture counts at any peak)."""
+        if self.progressive_rom:
+            return self.rising_start_deg + PROGRESSIVE_MIN_EXCURSION_DEG
         return self.rising_start_deg + ATTEMPT_PEAK_SHARE * (self.target_min_deg - self.rising_start_deg)
+
+    def _is_attempt(self, total_sec):
+        """Whether the gesture that just ended is an exercise attempt (see ATTEMPT_* above)."""
+        if total_sec < ATTEMPT_MIN_SEC:
+            return False
+        if self.progressive_rom and self._held_at_max:
+            return True
+        return self._current_peak_angle >= self.min_attempt_peak_deg
 
     @property
     def rep_count(self):
@@ -107,6 +125,7 @@ class RepetitionStateMachine:
         self._trajectory_times = []
         self._trajectory_angles = []
         self._recent_angles = []
+        self._held_at_max = False  # progressive range of motion: the hold at the patient's max was seen
         self._missing = set()
 
     def reset_all(self):
@@ -200,6 +219,7 @@ class RepetitionStateMachine:
                 angles_win = [a for _, a in self._recent_angles]
                 if span >= hold_window and (max(angles_win) - min(angles_win)) <= 5.5 and current_angle >= self._current_peak_angle - 5.5:
                     self.current_phase = ExercisePhase.HOLD
+                    self._held_at_max = True
                     self._durations[ExercisePhase.HOLD] = max(self._durations[ExercisePhase.HOLD], self.min_hold_time_sec)
             elif self.current_phase == ExercisePhase.HOLD and current_angle < self._current_peak_angle - 6.0:
                 self.current_phase = ExercisePhase.LOWERING
@@ -216,10 +236,11 @@ class RepetitionStateMachine:
 
     def _complete(self):
         total = sum(self._durations.values())
-        if self._current_peak_angle < self.min_attempt_peak_deg or total < ATTEMPT_MIN_SEC:
+        if not self._is_attempt(total):
             self.ignored_gestures += 1
-            LOGGER.info("Geste ignore (pas une repetition) : pic %.0f deg (minimum %.0f), duree %.1f s (minimum %.1f)",
-                        self._current_peak_angle, self.min_attempt_peak_deg, total, ATTEMPT_MIN_SEC)
+            LOGGER.info("Geste ignore (pas une repetition) : pic %.0f deg (minimum %.0f%s), duree %.1f s (minimum %.1f)",
+                        self._current_peak_angle, self.min_attempt_peak_deg,
+                        ", ou maintien au maximum" if self.progressive_rom else "", total, ATTEMPT_MIN_SEC)
             self.reset_current_rep()
             return None
         self._rep_counter += 1

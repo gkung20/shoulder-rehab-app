@@ -1,7 +1,9 @@
 """Unit tests for src/state_machine.py on synthetic angle trajectories."""
 
+import math
+
 import pytest
-from src.state_machine import ExercisePhase, RepetitionStateMachine, RepetitionMetrics
+from src.state_machine import PROGRESSIVE_MIN_EXCURSION_DEG, ExercisePhase, RepetitionMetrics, RepetitionStateMachine
 
 
 def test_clean_single_repetition():
@@ -224,3 +226,70 @@ def test_ignored_gestures_do_not_take_a_number():
     assert machine.rep_count == 1 and machine.ignored_gestures == 2
     machine.reset_all()
     assert machine.ignored_gestures == 0
+
+
+# ------------------------------------------- the same filter with a progressive range of motion (merge)
+# Zakaria's progressive mode has no target: the patient's own maximum is the goal and the thresholds
+# follow the calibrated rest (a 6 degree resting arm gives rest 14 / rise 19, see
+# SessionProcessor._adapt_rest). Marwane's filter must not throw away a stiff shoulder's honest
+# repetitions there, and must still ignore flicks and small waves in both modes.
+
+def progressive_machine():
+    return RepetitionStateMachine(rest_threshold_deg=14., rising_start_deg=19., progressive_rom=True)
+
+
+def held_gesture(machine, peak, start=0., hold_sec=.7, fps=30):
+    """Rest, a 1.2 s rise to `peak`, a steady hold there, a 1 s descent, rest."""
+    angles = ([peak * i / 36 for i in range(37)] + [peak] * round(hold_sec * fps)
+              + [peak * (1 - i / 30) for i in range(1, 31)] + [0.])
+    done = [machine.update(angle, start + i / fps) for i, angle in enumerate(angles)]
+    return [d for d in done if d]
+
+
+def wave(machine, low, high, seconds, start=0., fps=30, hz=2.):
+    """Rest, then the arm waving between `low` and `high` degrees for `seconds`, then rest."""
+    middle, half = (low + high) / 2, (high - low) / 2
+    angles = [0., low] + [middle - half * math.cos(2 * math.pi * hz * i / fps) for i in range(round(seconds * fps))]
+    angles += [low, 0.]
+    done = [machine.update(angle, start + i / fps) for i, angle in enumerate(angles)]
+    return [d for d in done if d]
+
+
+def test_progressive_rom_counts_a_stiff_shoulder_that_holds_at_its_own_max():
+    machine = progressive_machine()
+    reps = held_gesture(machine, 30.)  # a post-accident shoulder: 30 degrees, held
+    assert len(reps) == 1 and machine.ignored_gestures == 0
+    assert reps[0].target_reached and reps[0].hold_duration_sec >= .5
+    assert reps[0].peak_abduction_deg == pytest.approx(30.)
+    # The same held 30 degrees does not even start a repetition with the normal thresholds, and a
+    # held 45 is below the normal minimum attempt (51 degrees): normal mode is unchanged.
+    normal = RepetitionStateMachine()
+    assert held_gesture(normal, 30.) == [] and normal.ignored_gestures == 0
+    assert held_gesture(normal, 45., start=10.) == [] and normal.ignored_gestures == 1
+
+
+def test_progressive_rom_counts_an_unheld_attempt_that_goes_a_fair_way_up():
+    machine = progressive_machine()
+    assert machine.min_attempt_peak_deg == pytest.approx(19. + PROGRESSIVE_MIN_EXCURSION_DEG)
+    reps = gesture(machine, 40., 3.)  # straight up and down, no hold: counted, the rules judge the hold
+    assert len(reps) == 1 and reps[0].rep_index == 1
+
+
+def test_progressive_rom_still_ignores_flicks_and_small_waves(caplog):
+    import logging
+    machine = progressive_machine()
+    assert gesture(machine, 85., .6) == []                   # a flick: too short, however high
+    assert wave(machine, 20., 27., 2., start=10.) == []      # waving low, never steady at a maximum
+    assert machine.rep_count == 0 and machine.ignored_gestures == 2
+    with caplog.at_level(logging.INFO, logger="mouvement"):
+        wave(machine, 20., 26., 2., start=20.)
+    assert "Geste ignore" in caplog.text and "maintien au maximum" in caplog.text
+    reps = held_gesture(machine, 28., start=30.)             # the same height, held: the patient's max
+    assert len(reps) == 1 and reps[0].rep_index == 1
+
+
+def test_a_flick_and_a_small_wave_are_ignored_in_normal_mode_too():
+    machine = RepetitionStateMachine()
+    assert gesture(machine, 85., .6) == []
+    assert wave(machine, 35., 45., 2., start=10.) == []
+    assert machine.rep_count == 0 and machine.ignored_gestures == 2
