@@ -496,7 +496,7 @@ Les concepts exploitent des principes fondamentaux de développement de jeux (mo
 - **Vision par Ordinateur :** MediaPipe Tasks `PoseLandmarker`, modèle Full par défaut ; coordonnées 2D et estimations 3D.
 - **Traitement d'Image & Affichage :** OpenCV et Pillow, dessin à la résolution native de la fenêtre.
 - **Calcul Vectoriel & Biomécanique :** NumPy, math (Jerk normalisé)
-- **Biofeedback Vocal (TTS) :** Piper avec les voix locales Tom (FR) et Ryan (EN, licence non commerciale), lecture via SoundDevice ; voix Windows française/anglaise via `pyttsx3` en secours.
+- **Biofeedback Vocal (TTS) :** voix neuronale Edge en ligne par défaut (`edge-tts`, cache local, décodage MP3 via miniaudio) ; hors ligne, Piper avec les voix locales Tom (FR) et Ryan (EN, licence non commerciale) ; lecture via SoundDevice ; voix Windows française/anglaise via `pyttsx3` en secours ; en option, les répliques anglaises enregistrées (`audio.recorded_voice`, fichiers de test, licences B7).
 - **Bilans du Prototype :** ReportLab et Matplotlib, exports PDF, CSV et JSON avec contexte d’acquisition.
 - **Interface Utilisateur Web :** Streamlit avec mises à jour vidéo par fragments.
 - **Configuration :** PyYAML

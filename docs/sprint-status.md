@@ -395,6 +395,8 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
 
 ## Side-on view without the hip, and a diagnostic line (19 Dec 2026)
 
+(Replaced in the merge by Zakaria's mechanism: see "Merge of the two branches" at the end.)
+
 - Arm forward (camera beside the patient) needed the near-side hip. A chair, a table or the bottom of the
   picture hides it (Marwane's screen recording: standing close to a low laptop camera), and the app then
   asked to "adjust the framing" and paused tracking. Now, when the shoulder is seen but not the hip, the
@@ -447,3 +449,21 @@ Two tests were adapted to the new rule, with the same assertions:
   0.3 s gap).
 - `test_the_app_runs_with_the_camera_thread`: the fake camera squeezed the video clock to 12 ms a frame, so a
   repetition lasted a third of a patient's; the wait stays real, the clock is the 30 fps it announces.
+
+## Merge of the two branches (19 Dec 2026, "Zakaria first")
+
+Zakaria's branch (web interface, multi-patient codes, progressive range of motion, Edge voice) is the
+reference; Marwane's fixes are merged into it. Details, decisions and open questions: `MERGE_NOTES.md`.
+
+- Side-on without the hip: Zakaria's mechanism stays (trunk length from the ear or nose, angle from the
+  vertical, locked to the vertical until recalibration). Marwane's stand-in hip is not kept; his diagnostic
+  line and journal lines are. The lean is then "not measured" (the rep can be CORRECT), no longer
+  "missing" ("MESURES PARTIELLES"): it shows as blank in the journal and in the diagnostic line.
+- Side-on calibration: Marwane's jitter tolerance (3 stray frames, trimmed spread, 4 degrees / 8%) also
+  without the hip; the lean is never compared when it is not measured.
+- Gesture filter and progressive range of motion: there, a gesture counts when it holds at its own
+  maximum or rises 10 degrees above the rising threshold (and lasts 1 s); normal mode is unchanged.
+- Voice: the Edge neural voice stays the default; the recorded English clips are an option
+  (`audio.recorded_voice: true`). Twelve clips no longer match Zakaria's reworded lines (list in MERGE_NOTES.md).
+- Silhouette: `makehuman-male` is the default everywhere (Zakaria's own rule "unconfigured means man"),
+  the patient's sex picks the body in the web interface, "classic" stays selectable by the physio.
