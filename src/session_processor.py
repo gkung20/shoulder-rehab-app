@@ -14,7 +14,7 @@ from uuid import uuid4
 from src.calibration import CalibrationManager
 from src.config import ExerciseConfig
 from src.geometry import (
-    Point2D, PoseLandmarkIndex as I, are_landmarks_visible, to_measurement_space,
+    PoseLandmarkIndex as I, are_landmarks_visible, to_measurement_space,
     calculate_abduction_angle, calculate_elbow_angle, calculate_trunk_lean,
     calculate_shoulder_shrug, calculate_anterior_drift_angle, calculate_distance_2d,
     calculate_shoulder_reference_angle, side_trunk_length,
@@ -191,7 +191,8 @@ class SessionProcessor:
         # beside the patient (flexion), the arm is the one nearest the camera.
         self.arm = "both" if self.exercise.both_arms else arm if arm in ("left", "right") else "right"
         self.side_view = self.exercise.side_view
-        self._hip_assumed = False
+        self._hip_assumed = False   # standing, hip not seen: the lean cannot be measured
+        self._hip_replaced = False  # hip not seen: a stand-in on the vertical below the shoulder (any posture)
         self.rules_engine = rules_engine or RulesEngine(self.config, progressive_rom=progressive_rom)
         self.rules_engine.config = self.config
         self.rules_engine.progressive_rom = progressive_rom
@@ -358,6 +359,7 @@ class SessionProcessor:
             if self.arm in SIDES:
                 frame.diagnostic = side_diagnostic(landmarks, self.arm, min_visibility, seated, replaced)
             self._hip_assumed = replaced and not seated  # standing: no real hip, no lean measure; seated: upright by definition
+            self._hip_replaced = replaced
             if replaced:
                 landmarks, pts = used, to_measurement_space(used, width, height)
             return self._process_side(frame, landmarks, world_landmarks, pts, now, dt, width, height)
@@ -464,31 +466,27 @@ class SessionProcessor:
                 and all(0 <= landmarks[i].x <= 1 and 0 <= landmarks[i].y <= 1 for i in indices))
 
         problem, side_ok, elbow_ok = side_check(landmarks, world_landmarks, width, height, self.arm, min_v)
-        trunk_len, hip_ok = side_trunk_length(pts, self.arm, min_v, raw_landmarks=landmarks)
+        # One way to do without the hip (merge decision): process() put a stand-in on the vertical below
+        # the shoulder when it is not seen. The arm is measured along that trunk line, which must be
+        # long enough; side_check's head / upper-arm trunk estimate only judges the view.
+        side_ok = side_ok and visible((sh, hip)) and calculate_distance_2d(pts[sh], pts[hip]) > .1
         if problem == Cue.SHOW_SIDE:
             problem = None  # not a placement problem: the frame just lacks the side (blocked below)
         if self.calibrator.is_calibrating:
             if side_ok and problem is None:
                 calibration_pts = [p if visible((i,)) else type(p)(p.x, p.y, 0.) for i, p in enumerate(pts)]
-                self.calibrator.update(calibration_pts, self.arm, now)
+                self.calibrator.update(calibration_pts, self.arm, now, hip_assumed=self._hip_replaced)
             else:
                 self.calibrator.refuse(problem or Cue.SHOW_SIDE, now)
             frame.calibration_progress = self.calibrator.get_progress() if self.calibrator.is_calibrating else None
             if not self.calibrator.is_calibrating and self.calibrator.calibrated_data.is_calibrated:
                 self._adapt_rest(self.calibrator.calibrated_data.rest_angle_median_deg)
         baseline = self.calibrator.calibrated_data
-        if baseline.is_calibrated and baseline.reference_mode == "torso" and not hip_ok:
-            # One-way fallback: if hips vanish while seated/side-on, end unfinished rep cleanly and lock vertical.
-            self.finish()
-            self.smoother.reset_all()
-            baseline.reference_mode = "vertical"
-        mode = baseline.reference_mode if baseline.is_calibrated else ("torso" if hip_ok else ("vertical" if side_ok else "torso"))
-        use_hip = hip_ok and (mode == "torso" or not baseline.is_calibrated)
+        mode = "vertical" if self._hip_replaced else "torso"  # this frame's reference (labels the repetition)
         frame.angle_reference = mode
         raw = frame.metrics.copy()
-        if side_ok and elbow_ok and problem is None and trunk_len is not None:
-            ref_hip = pts[hip] if use_hip else Point2D(pts[sh].x, pts[sh].y + trunk_len, pts[sh].visibility)
-            angle = calculate_abduction_angle(pts[sh], ref_hip, pts[el])  # trunk or gravity vertical & upper arm
+        if side_ok and elbow_ok and problem is None:
+            angle = calculate_abduction_angle(pts[sh], pts[hip], pts[el])  # trunk line (or the vertical) and upper arm
             nose = pts[I.NOSE]
             if (visible((I.NOSE,)) and abs(nose.x - pts[sh].x) > .02
                     and pts[el].y > pts[sh].y
@@ -497,16 +495,14 @@ class SessionProcessor:
             raw["abduction"] = angle
         if visible((sh, el, wr)) and calculate_distance_2d(pts[el], pts[wr]) > .02:
             raw["elbow"] = calculate_elbow_angle(pts[sh], pts[el], pts[wr])
-        if use_hip and not self._hip_assumed:
+        if side_ok and not self._hip_assumed:
             raw["lean"] = calculate_trunk_lean(pts[sh], pts[sh], pts[hip], pts[hip])  # forward or back
         if baseline.is_calibrated and baseline.baseline_ear_shoulder_dist is not None and visible((ear, sh)):
             raw["shrug"] = calculate_shoulder_shrug(pts[ear], pts[sh], baseline.baseline_ear_shoulder_dist,
                                                     baseline.baseline_shoulder_width)
-        upper_body_ok = side_ok and elbow_ok and not use_hip
         blocked = ("EPAULES PRETES" if side_ok and problem is None and not elbow_ok else "POSITION A AJUSTER",
                    problem or (Cue.SHOULDERS_READY_SHOW_ELBOW if side_ok else Cue.SHOW_SIDE))
-        result = self._count(frame, raw, baseline, raw["abduction"] is not None, blocked, mode, now, dt, width, height,
-                             upper_body_ok=upper_body_ok)
+        result = self._count(frame, raw, baseline, raw["abduction"] is not None, blocked, mode, now, dt, width, height)
         self._log_side(result, now)
         return result
 

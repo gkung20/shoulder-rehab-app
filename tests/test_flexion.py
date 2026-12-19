@@ -572,7 +572,10 @@ def test_seated_side_flexion_works_without_visible_hips_and_with_slight_turn():
     def hide_hips(pose):
         return with_point(with_point(pose, I.RIGHT_HIP, visibility=0.1), I.LEFT_HIP, visibility=0.1)
 
-    processor = flexion_processor()
+    # Merge (Marwane first): seated, as the comment says. Standing without a hip is tracked from the
+    # vertical too, but its lean is then missing, so the repetition is not judged CORRECT (Marwane's
+    # test_standing_side_on_with_the_hip_hidden_is_tracked_from_the_vertical_without_the_lean).
+    processor = flexion_processor(seated=True)
     feed(processor, [hide_hips(side_body(0.)) for _ in REST])
     data = processor.calibrator.calibrated_data
     assert data.is_calibrated and data.reference_mode == "vertical"
@@ -600,3 +603,49 @@ def test_flexion_preview_gives_arm_specific_shoulder_direction():
             prof = SimpleNamespace(arm=arm, silhouette_body="makehuman-male", text_scale=1.0, high_contrast=False)
             img, _ = render_preview(prog, prof, config(), output_size=(1280, 840), language=lang)
             assert img.shape == (840, 1280, 3)
+
+
+# ------------------------------------------------------------------ merge: one way to do without the hip
+
+
+def test_side_calibration_without_the_hip_is_on_the_vertical_and_takes_the_jitter():
+    """Marwane's side-on jitter tolerance with the hip hidden (the stand-in on the vertical): the
+    rest angle's noise and a lone stray frame do not stop it; the lean is simply not measured."""
+    jitter = [3.5, 8., 12.5, 8.] * 15
+    jitter[10] = 40.  # a single flick of the elbow
+    for seated in (True, False):
+        processor = flexion_processor(seated=seated)
+        feed(processor, _hip_hidden(jitter))
+        data = processor.calibrator.calibrated_data
+        assert data.is_calibrated and data.reference_mode == "vertical"
+        assert data.baseline_trunk_lean_deg is None and processor.resting_angle == pytest.approx(8., abs=1.5)
+
+
+def test_a_raised_arm_without_the_hip_is_refused_and_journaled_without_a_lean(caplog):
+    import logging
+    processor = flexion_processor(seated=True)
+    with caplog.at_level(logging.INFO, logger="mouvement.calibration"):
+        frames = feed(processor, _hip_hidden([75.] * 5))
+    assert frames[-1].cue.code == Cue.CAL_LOWER_ARM
+    assert any("bras leve" in r.getMessage() and "inclinaison ?" in r.getMessage() for r in caplog.records)
+
+
+def test_without_the_hip_the_repetition_is_measured_from_the_vertical_and_labelled_so():
+    for seated in (True, False):
+        frames = feed(flexion_processor(seated=seated), _hip_hidden(REST + one_rep()))
+        evaluation = [f.new_evaluation for f in frames if f.new_evaluation][0]
+        assert evaluation.metrics.peak_abduction_deg == pytest.approx(95, abs=2)
+        assert evaluation.metrics.angle_reference == "vertical" and frames[-1].angle_reference == "vertical"
+        assert repetition_log(evaluation)["inclinaison_max_deg"] is None
+        # Seated is upright by definition; standing, the lean is missing and the movement not judged.
+        assert evaluation.status_label == ("CORRECT" if seated else "INDETERMINE")
+    # The hip seen again: back to the trunk line, frame by frame.
+    processor = flexion_processor(seated=True)
+    feed(processor, _hip_hidden(REST))
+    assert feed(processor, [side_body(0.)], start=2.)[0].angle_reference == "torso"
+
+
+def test_a_trunk_line_too_short_to_measure_along_asks_for_the_side():
+    # A hip detected almost at the shoulder: no head-based trunk estimate stands in for it.
+    frames = feed(flexion_processor(), [with_point(side_body(0.), I.RIGHT_HIP, dy=-(TRUNK - .05))] * 5)
+    assert frames[-1].cue.code == Cue.SHOW_SIDE and not frames[-1].metrics["abduction"]

@@ -200,16 +200,23 @@ def test_posture_switch_rest_summary_partial_hurt_redo_and_hip_stability(tmp_pat
         redo_snap = ctrl.redo_exercise(0)
         assert redo_snap["stage"] == "preview" and redo_snap["exercise"]["index"] == 0
 
-        # 5. Seated side-view calibration locks vertical mode even if a noisy hip frame appears later.
+        # 5. Seated side-view calibration without hips measures from the vertical.
+        # Merge (Marwane first): one mechanism for a hidden hip, Marwane's per-frame stand-in on the
+        # vertical. The calibration is "vertical", and so is every frame without a hip; a frame whose hip
+        # is seen is measured from the trunk line (no one-way lock): the same line for an upright patient.
         ctrl.submit_pain_before(1, seated=True)
         ctrl.start_current_exercise()
         ctrl.finish_exercise_early()
         ctrl.start_current_exercise()
         t = _calibrate(ctrl, lambda a: side_body(a), t, hide_hips=True)
-        noisy_pts, noisy_w = side_body(35.0)
+        assert ctrl.processor.calibrator.calibrated_data.reference_mode == "vertical"
         frame = np.full((HEIGHT, WIDTH, 3), 60, np.uint8)
-        ana = ctrl.process_frame(frame, noisy_pts, noisy_w, t + 0.05)
-        assert ana.angle_reference == "vertical"
+        hidden_pts, hidden_w = with_point(with_point(side_body(35.0), I.RIGHT_HIP, visibility=0.1), I.LEFT_HIP, visibility=0.1)
+        hidden = ctrl.process_frame(frame, hidden_pts, hidden_w, t + 0.05)
+        assert hidden.angle_reference == "vertical"
+        noisy_pts, noisy_w = side_body(35.0)
+        ana = ctrl.process_frame(frame, noisy_pts, noisy_w, t + 0.10)
+        assert ana.angle_reference == "torso" and ana.metrics["abduction"] is not None
     finally:
         ctrl.close()
 

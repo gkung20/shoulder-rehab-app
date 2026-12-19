@@ -100,7 +100,8 @@ class CalibrationManager:
         self._now = timestamp_sec if timestamp_sec is not None else time.perf_counter()
         return self._reject(code)
 
-    def update(self, landmarks, arm, timestamp_sec=None):
+    def update(self, landmarks, arm, timestamp_sec=None, hip_assumed=False):
+        """`hip_assumed` (side-on): the near hip is a stand-in on the vertical, not a seen hip."""
         if not self._is_calibrating:
             return False, self.status_message
         self._now = timestamp_sec if timestamp_sec is not None else time.perf_counter()
@@ -109,7 +110,7 @@ class CalibrationManager:
         if not landmarks or len(landmarks) < 33:
             return self._reject(Cue.SHOW_SIDE if self.view == "side" else Cue.CAL_SHOW_SHOULDERS)
         if self.view == "side":
-            return self._update_side(landmarks, arm)
+            return self._update_side(landmarks, arm, hip_assumed)
         sides = [(I.LEFT_SHOULDER, I.LEFT_HIP, I.LEFT_ELBOW, I.LEFT_EAR),
                  (I.RIGHT_SHOULDER, I.RIGHT_HIP, I.RIGHT_ELBOW, I.RIGHT_EAR)]
         if arm != "both":
@@ -151,11 +152,12 @@ class CalibrationManager:
             return self._finalize()
         return False, self.status_message
 
-    def _update_side(self, landmarks, arm):
-        """Side-on: shoulder, elbow and ear, plus hip when standing (optional when seated)."""
+    def _update_side(self, landmarks, arm, hip_assumed=False):
+        """Side-on: shoulder, elbow and ear, plus the hip when it is seen (else the vertical)."""
         sh, hip, el, ear = ((I.LEFT_SHOULDER, I.LEFT_HIP, I.LEFT_ELBOW, I.LEFT_EAR) if arm == "left"
                             else (I.RIGHT_SHOULDER, I.RIGHT_HIP, I.RIGHT_ELBOW, I.RIGHT_EAR))
         trunk, hip_ok = side_trunk_length(landmarks, arm, self.min_visibility)
+        hip_ok = hip_ok and not hip_assumed  # a stand-in lies on the vertical: same angle, no lean
         if trunk is None:
             return self._reject(Cue.SHOW_SIDE)
         ear_dist = None
