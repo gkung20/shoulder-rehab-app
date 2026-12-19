@@ -149,9 +149,16 @@ def test_complete_voice_guidance_speaks_phases_and_resets_across_reps():
     from src.rules_engine import RepetitionEvaluation, cue_feedback
     from src.state_machine import RepetitionMetrics
 
-    cfg = ExerciseConfig.from_yaml().audio
+    from src.app_backend import web_audio_settings
+
+    # Merge (Marwane first): the YAML keeps the desktop app's "essential" profile; the web studio
+    # applies its own complete profile on top of the configured voice.
+    yaml_cfg = ExerciseConfig.from_yaml().audio
+    assert yaml_cfg.guidance_mode == "essential" and yaml_cfg.announce_every_reps == 5
+    cfg = web_audio_settings(yaml_cfg)
     assert cfg.guidance_mode == "complete"
     assert cfg.announce_every_reps == 1
+    assert (cfg.backend, cfg.voice, cfg.willy_pitch) == (yaml_cfg.backend, yaml_cfg.voice, yaml_cfg.willy_pitch)
 
     spoken = []
     coach = AudioCoach.from_config(cfg, enabled=False, language="en")

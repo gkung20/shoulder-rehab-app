@@ -41,6 +41,16 @@ from src.willy import WillyGuide, exercise_screen_side
 
 EXERCISES_ORDER = ("abduction", "flexion")
 FIXED_REPS = 2
+# The studio's voice coaching. The configured profile (config/exercise_config.yaml) is the desktop
+# app's: "essential" never speaks an INFO cue such as "peak recorded, lower" and announces a result
+# every 5 repetitions, so a 2-repetition protocol would stay silent. The studio speaks every phase.
+WEB_COACHING = {"min_interval_sec": 5.0, "repeat_cooldown_sec": 15.0, "guidance_mode": "complete",
+                "warning_persistence_sec": 1.2, "announce_every_reps": 1}
+
+
+def web_audio_settings(settings):
+    """The configured voice (backend, voices, speed, pitch) with the studio's coaching profile."""
+    return replace(settings, **WEB_COACHING)
 HIGH_PAIN_THRESHOLD = 7
 
 
@@ -141,7 +151,8 @@ class RehabController:
     def _start_background_init(self) -> None:
         if self.audio is None:
             try:
-                self.audio = AudioCoach.from_config(self.config.audio, enabled=True, language=self.language)
+                self.audio = AudioCoach.from_config(web_audio_settings(self.config.audio), enabled=True,
+                                                    language=self.language)
             except Exception:
                 self.audio = None
         self._pose_ready_thread = threading.Thread(target=self._warmup_hardware, name="rehab-hw-init", daemon=True)
