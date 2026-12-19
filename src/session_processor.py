@@ -75,7 +75,7 @@ SEATED_TILT_ALLOWANCE_DEG = 5.  # seated: shoulder-line tilt allowed before it c
 
 
 # Landmarks of each arm: shoulder, hip, elbow, wrist, ear.
-LOGGER = logging.getLogger(__name__)
+LOGGER = logging.getLogger("mouvement.profil")  # under "mouvement": the journal file (src.app_log) takes it
 SIDE_LOG_EVERY_SEC = 2.  # side-on: how often the state is written to the log while it stays the same
 
 SIDES = {"left": (I.LEFT_SHOULDER, I.LEFT_HIP, I.LEFT_ELBOW, I.LEFT_WRIST, I.LEFT_EAR),

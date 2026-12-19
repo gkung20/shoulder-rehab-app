@@ -498,7 +498,7 @@ def test_the_diagnostic_is_drawn_on_the_picture_and_nothing_when_empty():
 
 def test_the_side_on_state_is_logged_with_the_confidences(caplog):
     import logging
-    with caplog.at_level(logging.INFO, logger="src.session_processor"):
+    with caplog.at_level(logging.INFO, logger="mouvement.profil"):
         run(flexion_processor(), [0.] * 40)
     lines = [r.getMessage() for r in caplog.records if "Vue de profil" in r.getMessage()]
     assert lines and "epaule" in lines[0] and "hanche" in lines[0]
