@@ -27,6 +27,8 @@ audio:
   warning_persistence_sec: 1.2    # Ignore brief posture flickers
   announce_every_reps: 1          # Announce every completed repetition
   willy_pitch: 1.45               # Willy's cartoon voice ("Cartoon buddy"); 1.0 = natural voice
+  recorded_voice: false           # true: English lines with a recorded clip (assets/willy/voices/en, adult male
+                                  # ElevenLabs test voice, licences.md B7) play it; the rest use the voice above
 
 camera:
   index: 0                       # Select an external/virtual wide camera with 1, 2, etc.
