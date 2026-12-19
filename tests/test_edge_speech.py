@@ -7,6 +7,7 @@ from dataclasses import replace
 import pytest
 
 from src.config import ExerciseConfig
+from src import speech
 from src.pronounce import spoken
 from src.speech import EdgeNeuralSpeech, create_speech_backend
 
@@ -23,7 +24,9 @@ def _fake_wav(samples=480):
 
 def test_config_accepts_edge_backend_and_voices():
     config = ExerciseConfig.from_yaml()
-    assert config.audio.backend == "edge"
+    # Merge (Marwane first): recorded clips + local voices stay the default; Edge is opt-in.
+    assert config.audio.backend == "auto"
+    assert replace(config, audio=replace(config.audio, backend="edge")).audio.backend == "edge"  # accepted
     assert config.audio.edge_voice == "fr-FR-EloiseNeural"
     assert config.audio.edge_voice_en == "en-US-AnaNeural"
     with pytest.raises(ValueError):
@@ -180,3 +183,27 @@ def test_compact_bubble_sits_near_willy_and_stays_visible_while_speaking(tmp_pat
     audio.speaking = False
     director.update(Moment(t[0], "running", ana, proc, None))
     assert director.current is None
+
+
+def test_voice_order_is_clips_then_local_voices_and_edge_is_opt_in(monkeypatch, tmp_path):
+    """Merge (Marwane first): recorded clips first, then Piper / Windows (backend "auto", the
+    default); "edge" is opt-in, and its offline fallback is the plain local voice, not the clips."""
+    monkeypatch.setenv("MOUVEMENT_DATA_DIR", str(tmp_path))
+    class Synthetic:
+        def close(self):
+            pass
+
+    calls, synthetic = [], Synthetic()
+    monkeypatch.setattr(speech, "_synthetic_backend", lambda backend, *args: calls.append(backend) or synthetic)
+    assert ExerciseConfig.from_yaml().audio.backend == "auto"
+    auto = speech.create_speech_backend("auto", language="en")  # the clips are English
+    assert isinstance(auto, speech.RecordedSpeech) and calls == ["auto"]
+    assert speech.create_speech_backend("piper", language="en", recorded=False) is synthetic
+    edge = speech.create_speech_backend("edge", language="en")
+    try:
+        assert isinstance(edge, EdgeNeuralSpeech)
+        assert edge._get_fallback() is synthetic  # no clips mixed into the Edge voice
+    finally:
+        edge.close()
+    with pytest.raises(ValueError):
+        speech.create_speech_backend("cloud")

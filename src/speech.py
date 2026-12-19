@@ -500,7 +500,8 @@ class EdgeNeuralSpeech:
 
     def _get_fallback(self):
         if self._fallback is None:
-            # Natural offline fallback (no cartoon pitch-up) if Edge TTS is unreachable.
+            # Natural offline fallback (no cartoon pitch-up) if Edge TTS is unreachable. Not the recorded
+            # clips: they are another voice (an adult man), which would alternate with Edge's mid-session.
             self._fallback = create_speech_backend(
                 "auto",
                 self.fallback_voice,
@@ -509,6 +510,7 @@ class EdgeNeuralSpeech:
                 speech_rate=self.speech_rate,
                 willy_pitch=1.0,
                 language=self.language,
+                recorded=False,
             )
         return self._fallback
 
