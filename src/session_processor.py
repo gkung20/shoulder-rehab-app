@@ -7,7 +7,6 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 import logging
 import math
-from types import SimpleNamespace
 from typing import Optional
 from uuid import uuid4
 
@@ -72,7 +71,6 @@ CALIBRATION_MARGIN_DEG = 15.  # calibration accepts a resting arm up to target m
 REST_MARGIN_DEG = 8.          # rest threshold = resting angle + 8 deg
 RISE_MARGIN_DEG = 7.          # rise threshold = rest threshold + 7 deg
 TARGET_GAP_DEG = 10.          # the rise threshold stays at least 10 deg below the target
-SEATED_TRUNK_LENGTH = .30       # seated side-on: the hip is taken this far (image height) below the shoulder
 SEATED_TILT_ALLOWANCE_DEG = 5.  # seated: shoulder-line tilt allowed before it counts as leaning
 
 
@@ -133,26 +131,9 @@ def side_check(landmarks, world_landmarks, width, height, arm, min_visibility):
     return None, side_ok, elbow_ok
 
 
-def seated_side_landmarks(landmarks, arm, min_visibility):
-    """Side-on: a chair, a table or the bottom of the picture often hides the hip, and without it the
-    trunk line is lost. When the near-side hip is not seen (the shoulder is), take it straight below
-    the shoulder (the vertical), so the arm angle is measured from the vertical; the trunk lean is then
-    not measured. Returns (landmarks, True if the hip was replaced)."""
-    sh, hip = SIDES[arm][:2]
-    hip_seen = (landmarks[hip].visibility >= min_visibility and 0 <= landmarks[hip].x <= 1
-                and 0 <= landmarks[hip].y <= 1)
-    shoulder_seen = (landmarks[sh].visibility >= min_visibility and 0 <= landmarks[sh].x <= 1
-                     and 0 <= landmarks[sh].y <= 1)
-    if hip_seen or not shoulder_seen:
-        return landmarks, False
-    replaced = list(landmarks)
-    replaced[hip] = SimpleNamespace(x=landmarks[sh].x, y=min(.98, landmarks[sh].y + SEATED_TRUNK_LENGTH),
-                                    z=getattr(landmarks[sh], "z", 0.), visibility=1., presence=1.)
-    return replaced, True
-
-
-def side_diagnostic(landmarks, arm, min_visibility, seated, replaced):
-    """One line saying what the side-on view sees: confidence of the near shoulder, hip and elbow."""
+def side_diagnostic(landmarks, arm, min_visibility, seated, vertical):
+    """One line saying what the side-on view sees: confidence of the near shoulder, hip and elbow,
+    and whether the arm is measured from the vertical (no hip, or the vertical lock is on)."""
     sh, hip, el = SIDES[arm][:3]
 
     def part(name, index):
@@ -161,7 +142,7 @@ def side_diagnostic(landmarks, arm, min_visibility, seated, replaced):
         ok = p.visibility >= min_visibility and inside
         return f"{name} {int(round(p.visibility * 100))}%{'' if ok else ' X'}{'' if inside else ' (hors cadre)'}"
     text = " | ".join((part("epaule", sh), part("hanche", hip), part("coude", el)))
-    if replaced:
+    if vertical:
         text += (" | assis: verticale utilisee" if seated
                  else " | hanche non vue : verticale utilisee (inclinaison non mesuree)")
     return text
@@ -191,7 +172,6 @@ class SessionProcessor:
         # beside the patient (flexion), the arm is the one nearest the camera.
         self.arm = "both" if self.exercise.both_arms else arm if arm in ("left", "right") else "right"
         self.side_view = self.exercise.side_view
-        self._hip_assumed = False
         self.rules_engine = rules_engine or RulesEngine(self.config, progressive_rom=progressive_rom)
         self.rules_engine.config = self.config
         self.rules_engine.progressive_rom = progressive_rom
@@ -233,6 +213,10 @@ class SessionProcessor:
     def _reset_pair(self):
         """Both arms: each arm's peak and the largest gap between them in the current movement."""
         self._pair_peaks, self._pair_gap = {}, None
+
+    @property
+    def _seated(self):
+        return bool(self.plan is not None and self.plan.seated)
 
     @staticmethod
     def _facing_ratio(pts):
@@ -351,15 +335,6 @@ class SessionProcessor:
 
         pts = to_measurement_space(landmarks, width, height)
         if self.side_view:
-            seated = bool(self.plan is not None and self.plan.seated)
-            min_visibility = self.config.filtering.min_landmark_visibility
-            used, replaced = (seated_side_landmarks(landmarks, self.arm, min_visibility)
-                              if self.arm in SIDES else (landmarks, False))
-            if self.arm in SIDES:
-                frame.diagnostic = side_diagnostic(landmarks, self.arm, min_visibility, seated, replaced)
-            self._hip_assumed = replaced and not seated  # standing: no real hip, no lean measure; seated: upright by definition
-            if replaced:
-                landmarks, pts = used, to_measurement_space(used, width, height)
             return self._process_side(frame, landmarks, world_landmarks, pts, now, dt, width, height)
         arms = ("left", "right") if self.arm == "both" else (self.arm,)
         sh, hip, el, wr, ear = SIDES[arms[0]]
@@ -485,6 +460,7 @@ class SessionProcessor:
         mode = baseline.reference_mode if baseline.is_calibrated else ("torso" if hip_ok else ("vertical" if side_ok else "torso"))
         use_hip = hip_ok and (mode == "torso" or not baseline.is_calibrated)
         frame.angle_reference = mode
+        frame.diagnostic = side_diagnostic(landmarks, self.arm, min_v, self._seated, side_ok and not use_hip)
         raw = frame.metrics.copy()
         if side_ok and elbow_ok and problem is None and trunk_len is not None:
             ref_hip = pts[hip] if use_hip else Point2D(pts[sh].x, pts[sh].y + trunk_len, pts[sh].visibility)
@@ -497,7 +473,7 @@ class SessionProcessor:
             raw["abduction"] = angle
         if visible((sh, el, wr)) and calculate_distance_2d(pts[el], pts[wr]) > .02:
             raw["elbow"] = calculate_elbow_angle(pts[sh], pts[el], pts[wr])
-        if use_hip and not self._hip_assumed:
+        if use_hip:  # from the vertical the trunk line is unknown: the lean is not measured
             raw["lean"] = calculate_trunk_lean(pts[sh], pts[sh], pts[hip], pts[hip])  # forward or back
         if baseline.is_calibrated and baseline.baseline_ear_shoulder_dist is not None and visible((ear, sh)):
             raw["shrug"] = calculate_shoulder_shrug(pts[ear], pts[sh], baseline.baseline_ear_shoulder_dist,
@@ -566,7 +542,9 @@ class SessionProcessor:
         # tracking omits elbow straightness ("coude") when the wrist leaves the webcam frame.
         drift_unmeasured = self.side_view or (mode == "shoulders" and upper_body_ok)
         unmeasured = {"derive 3D"} if drift_unmeasured else set()
-        if self.side_view and upper_body_ok:
+        if self.side_view and upper_body_ok and self._seated:
+            # From the vertical the lean is not seen. Seated, the chair keeps the trunk upright: not
+            # a missing measure. Standing, a forward lean adds to the angle: the rep stays unconfirmed.
             unmeasured.add("tronc")
         if frame.metrics["elbow"] is None:
             unmeasured.add("coude")
@@ -608,9 +586,12 @@ class SessionProcessor:
             rep.calibration_snapshot = {"calibration_id": self._calibration_id, **asdict(baseline)}
             frame.new_evaluation = self.rules_engine.evaluate_repetition(rep)
             self.last_evaluation = frame.new_evaluation
+            log = repetition_log(frame.new_evaluation)  # unmeasured values are None there, never 0
             REPS_LOGGER.info("Repetition %d comptee : pic %.0f deg, montee %.1f s, maintien %.1f s, descente %.1f s, "
-                             "coude %.0f, tronc %.0f | %s", rep.rep_index, rep.peak_abduction_deg, rep.concentric_duration_sec,
-                             rep.hold_duration_sec, rep.eccentric_duration_sec, rep.min_elbow_angle_deg, rep.max_trunk_lean_deg,
+                             "coude %s, tronc %s, reference %s | %s", rep.rep_index, rep.peak_abduction_deg,
+                             rep.concentric_duration_sec, rep.hold_duration_sec, rep.eccentric_duration_sec,
+                             "?" if log["coude_min_deg"] is None else "%.0f" % log["coude_min_deg"],
+                             "?" if log["inclinaison_max_deg"] is None else "%.0f" % log["inclinaison_max_deg"], mode,
                              ", ".join(e.category for e in frame.new_evaluation.errors) or "conforme")
             if rep.peak_abduction_deg is not None:
                 self.session_best_deg = max(self.session_best_deg, float(rep.peak_abduction_deg))

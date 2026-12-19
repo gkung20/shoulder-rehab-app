@@ -572,7 +572,9 @@ def test_seated_side_flexion_works_without_visible_hips_and_with_slight_turn():
     def hide_hips(pose):
         return with_point(with_point(pose, I.RIGHT_HIP, visibility=0.1), I.LEFT_HIP, visibility=0.1)
 
-    processor = flexion_processor()
+    # Merge: seated is now stated (the plan's flag), because only a seated patient's lean may go
+    # unmeasured; standing, the same frames give INDETERMINE (test_fusion.py).
+    processor = flexion_processor(seated=True)
     feed(processor, [hide_hips(side_body(0.)) for _ in REST])
     data = processor.calibrator.calibrated_data
     assert data.is_calibrated and data.reference_mode == "vertical"
