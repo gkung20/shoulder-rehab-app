@@ -165,6 +165,9 @@ def test_a_hidden_side_or_elbow_is_asked_for():
     frames = feed(processor, [side_body(0., shift_y=.4)] * 3, start=3.)
     assert frames[-1].status == "MESURES PARTIELLES" and frames[-1].metrics["lean"] is None
     assert "verticale utilisee" in frames[-1].diagnostic
+    assert frames[-1].cue.code != Cue.SHOW_SIDE and frames[-1].metrics["abduction"] is not None
+    frames = feed(processor, [with_point(side_body(0., far_visibility=.1), I.RIGHT_SHOULDER, visibility=.1)] * 3, start=3.2)
+    assert frames[-1].status == "POSITION A AJUSTER" and frames[-1].cue.code == Cue.SHOW_SIDE
 
 
 def test_the_side_silhouette_first_checks_the_side_seen():
@@ -548,3 +551,52 @@ def test_the_side_on_state_is_logged_with_the_confidences(caplog):
     lines = [r.getMessage() for r in caplog.records if "Vue de profil" in r.getMessage()]
     assert lines and "epaule" in lines[0] and "hanche" in lines[0]
     assert len(lines) < 10  # not one line per frame
+
+
+def test_seated_side_flexion_works_without_visible_hips_and_with_slight_turn():
+    from src.session_processor import SIDE_ON_MAX_RATIO, side_check
+    assert SIDE_ON_MAX_RATIO == pytest.approx(0.65)
+    # 1. Slight 3/4 turn toward webcam (ratio ~0.54 <= 0.60) still tracks; full frontal (>0.60) rejects.
+    norms, worlds = placed()
+    sh_l = norms[I.LEFT_SHOULDER]
+    sh_r = norms[I.RIGHT_SHOULDER]
+    mid_x = (sh_l.x + sh_r.x) / 2
+    half_dx = 0.24 * (HEIGHT / WIDTH) / 2  # ~0.53 * 0.45 trunk
+    angled = list(norms)
+    angled[I.LEFT_SHOULDER] = type(sh_l)(mid_x - half_dx, sh_l.y, 1.0)
+    angled[I.RIGHT_SHOULDER] = type(sh_r)(mid_x + half_dx, sh_r.y, 1.0)
+    assert side_check(angled, worlds, WIDTH, HEIGHT, "right", 0.5)[0] is None
+    assert side_check(*body(0, 0), WIDTH, HEIGHT, "right", 0.5)[0] == Cue.SIDE_ON
+
+    # 2. Seated / half-belly-up (hips hidden below desk): calibrates on vertical axis and counts CORRECT.
+    def hide_hips(pose):
+        return with_point(with_point(pose, I.RIGHT_HIP, visibility=0.1), I.LEFT_HIP, visibility=0.1)
+
+    processor = flexion_processor()
+    feed(processor, [hide_hips(side_body(0.)) for _ in REST])
+    data = processor.calibrator.calibrated_data
+    assert data.is_calibrated and data.reference_mode == "vertical"
+    frames = feed(processor, [hide_hips(side_body(a)) for a in one_rep()], start=2.)
+    evals = [f.new_evaluation for f in frames if f.new_evaluation]
+    assert len(evals) == 1 and evals[0].status_label == "CORRECT"
+    assert evals[0].metrics.angle_reference == "vertical"
+    assert repetition_log(evals[0])["inclinaison_max_deg"] is None
+    assert side_alignment(*hide_hips(placed()), WIDTH, HEIGHT, "right") == (True, "Bonne position")
+
+
+def test_flexion_preview_gives_arm_specific_shoulder_direction():
+    from types import SimpleNamespace
+    from src.exercise_preview import GuidedProgram, _preview_copy, render_preview
+    script = WillyScript()
+    assert "right" in script.text("P1.03", "en", choice=0)
+    assert "left" in script.text("P1.03", "en", choice=1)
+    assert "droite" in script.text("P1.03", "fr", choice=0)
+    assert "gauche" in script.text("P1.03", "fr", choice=1)
+    assert "DROITE" in _preview_copy("flexion", "right")["view"]
+    assert "GAUCHE" in _preview_copy("flexion", "left")["view"]
+    prog = GuidedProgram(index=1)
+    for arm in ("right", "left"):
+        for lang in ("fr", "en"):
+            prof = SimpleNamespace(arm=arm, silhouette_body="makehuman-male", text_scale=1.0, high_contrast=False)
+            img, _ = render_preview(prog, prof, config(), output_size=(1280, 840), language=lang)
+            assert img.shape == (840, 1280, 3)

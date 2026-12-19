@@ -56,8 +56,8 @@ class Pronunciation:
             patterns.append(("word", re.compile(r"(?<!\w)(" + names + r")(?!\w)")))
         return patterns
 
-    def spoken(self, text, language):
-        """The text the voice reads: units after numbers, then words, then symbols."""
+    def spoken(self, text, language, include_words=True):
+        """The text the voice reads: units after numbers, optionally words, then symbols."""
         if not text or language not in self._patterns:
             return text
         for kind, pattern in self._patterns[language]:
@@ -66,7 +66,7 @@ class Pronunciation:
                     one, many = self.units[language][match.group(2)]
                     return f"{match.group(1)} {one if match.group(1) == '1' else many}"
                 text = pattern.sub(unit, text)
-            else:
+            elif include_words:
                 text = pattern.sub(lambda match: self.words[language][match.group(1)], text)
         for symbol, said in self.symbols[language].items():
             text = text.replace(symbol, said)
@@ -78,6 +78,6 @@ def shared():
     return Pronunciation.load()
 
 
-def spoken(text, language):
+def spoken(text, language, include_words=True):
     """What Willy's voice reads for `text` (assets/willy/pronounce.yaml)."""
-    return shared().spoken(text, language)
+    return shared().spoken(text, language, include_words=include_words)

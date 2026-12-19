@@ -13,7 +13,7 @@ from PIL import Image
 from src import layout as L
 from src import motivation
 
-from src.dashboard import CANVAS_SIZE, MUTED, TEXT, _Painter
+from src.dashboard import CANVAS_SIZE, MUTED, TEAL, TEXT, _Painter, draw_brand_badge
 from src.i18n import tr, ui
 from src.window_viewport import canvas_viewport
 from src.willy_overlay import GLOW, _wrap, draw_button, draw_dots
@@ -35,6 +35,9 @@ def home_buttons(director):
             buttons.append(("open_settings", "Réglages kiné", L.HOME_SETTINGS_BUTTON))
             if getattr(director, "results_available", False):
                 buttons.append(("open_results", "Mes résultats", L.HOME_RESULTS_BUTTON))
+            sex_label = "Silhouette : Femme" if director.profile.silhouette_body == "makehuman-female" else "Silhouette : Homme"
+            buttons.append(("silhouette_sex", sex_label, L.HOME_SILHOUETTE_BUTTON))
+            buttons.append(("program_start", "Programme guidé (2 ex.)", L.HOME_PROGRAM_BUTTON))
     return buttons
 
 
@@ -59,11 +62,19 @@ def render_home(director, guide=None, output_size=None, speaking=False):
     viewport = canvas_viewport(CANVAS_SIZE, width, height)
     canvas = _background(width, height)
     p = _Painter(canvas, viewport, director.language)
-    p.text((48, 30), "mouvement", 34)
-    p.text((50, 78), ui("tagline", director.language), 16, MUTED)
+    p.rect((0, 0, 1280, 96), fill=(255, 255, 255))
+    p.rule(0, 96, 1280, 96, (214, 224, 228))
+    draw_brand_badge(p, 48, 26)
+    p.text((94, 22), "mouvement", 28 / p.text_scale)
+    p.text((96, 62), ui("tagline", director.language), 14, TEAL, True)
     hit_boxes = []
     for action, label, bounds in home_buttons(director):
-        draw_button(p, bounds, label, primary=False, size=17)
+        draw_button(p, bounds, label, primary=(action == "program_start"), size=17)
+        if action == "silhouette_sex":
+            dot_color = (228, 98, 176) if director.profile.silhouette_body == "makehuman-female" else (24, 122, 214)
+            cx, cy = p.point(bounds[0] + 18, (bounds[1] + bounds[3]) / 2)
+            r = max(3, round(6 * p.scale))
+            p.draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=dot_color)
         hit_boxes.append((action, bounds))
 
     # Willy, large, standing on the floor of the screen.

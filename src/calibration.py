@@ -5,8 +5,8 @@ import math
 import time
 from typing import Optional
 
-from src.geometry import (PoseLandmarkIndex as I, are_landmarks_visible, calculate_abduction_angle,
-    calculate_shoulder_reference_angle, calculate_distance_2d, calculate_trunk_lean)
+from src.geometry import (Point2D, PoseLandmarkIndex as I, are_landmarks_visible, calculate_abduction_angle,
+    calculate_shoulder_reference_angle, calculate_distance_2d, calculate_trunk_lean, side_trunk_length)
 from src.cues import Cue, text as cue_text
 
 # Side-on (camera beside the patient), the shoulders overlap: the trunk length of the side seen
@@ -152,25 +152,29 @@ class CalibrationManager:
         return False, self.status_message
 
     def _update_side(self, landmarks, arm):
-        """Side-on: the shoulder, hip, elbow and ear of the side nearest the camera."""
+        """Side-on: shoulder, elbow and ear, plus hip when standing (optional when seated)."""
         sh, hip, el, ear = ((I.LEFT_SHOULDER, I.LEFT_HIP, I.LEFT_ELBOW, I.LEFT_EAR) if arm == "left"
                             else (I.RIGHT_SHOULDER, I.RIGHT_HIP, I.RIGHT_ELBOW, I.RIGHT_EAR))
-        trunk = calculate_distance_2d(landmarks[sh], landmarks[hip])
-        if not are_landmarks_visible([landmarks[sh], landmarks[hip]], self.min_visibility) or trunk < .1:
+        trunk, hip_ok = side_trunk_length(landmarks, arm, self.min_visibility)
+        if trunk is None:
             return self._reject(Cue.SHOW_SIDE)
         ear_dist = None
         if are_landmarks_visible([landmarks[ear]], self.min_visibility) and landmarks[sh].y > landmarks[ear].y:
             ear_dist = landmarks[sh].y - landmarks[ear].y
-        angle = (calculate_abduction_angle(landmarks[sh], landmarks[hip], landmarks[el])
+        ref_hip = (landmarks[hip] if hip_ok
+                   else Point2D(landmarks[sh].x, landmarks[sh].y + trunk, landmarks[sh].visibility))
+        angle = (calculate_abduction_angle(landmarks[sh], ref_hip, landmarks[el])
                  if are_landmarks_visible([landmarks[el]], self.min_visibility) else None)
-        lean = calculate_trunk_lean(landmarks[sh], landmarks[sh], landmarks[hip], landmarks[hip])
+        # Without a hip the trunk lean is not measured (None): it can neither refuse nor restart.
+        lean = calculate_trunk_lean(landmarks[sh], landmarks[sh], landmarks[hip], landmarks[hip]) if hip_ok else None
         arm_up = angle is not None and angle > self.rest_threshold_deg
-        if arm_up or lean > self.max_lean_deg:
+        leaning = lean is not None and lean > self.max_lean_deg
+        if arm_up or leaning:
             self._stray += 1
             if self._stray >= SIDE_STRAY_FRAMES:
-                LOGGER.info("Calibration de profil : %s (angle du bras %s, inclinaison %.1f)",
+                LOGGER.info("Calibration de profil : %s (angle du bras %s, inclinaison %s)",
                             "bras leve" if arm_up else "buste penche",
-                            "?" if angle is None else "%.1f" % angle, lean)
+                            "?" if angle is None else "%.1f" % angle, "?" if lean is None else "%.1f" % lean)
                 return self._reject(Cue.CAL_LOWER_ARM if arm_up else Cue.CAL_STRAIGHTEN)
             return False, self.status_message  # a lone frame: not kept, not a restart
         self._stray = 0
@@ -207,7 +211,7 @@ class CalibrationManager:
             means[0] = None  # An unstable optional ear disables shrug; it cannot block startup.
         if (stds[1] / means[1] > max_ratio or stds[2] > max_std or stds[3] > max_std):
             return self._reject(Cue.CAL_MOVED)
-        mode = "torso" if means[3] is not None else "shoulders"
+        mode = "torso" if means[3] is not None else ("vertical" if self.view == "side" else "shoulders")
         angles = sorted(sample[2] for sample in self._samples if sample[2] is not None)
         median = angles[len(angles) // 2] if len(angles) % 2 else (sum(angles[len(angles) // 2 - 1:len(angles) // 2 + 1]) / 2 if angles else None)
         self.calibrated_data = CalibrationData(True, self._active_arm, *means, reference_mode=mode,

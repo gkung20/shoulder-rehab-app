@@ -100,29 +100,98 @@ class SideProportions:
         return cls(**{name: float(values[name]) for name in cls.__dataclass_fields__ if name in values})
 
 
-FILL = (176, 98, 10)      # BGR: deep blue body
-OUTLINE_IDLE = (255, 215, 120)   # light blue rim
-OUTLINE_GOOD = (90, 190, 60)     # green
-OUTLINE_ADJUST = (40, 160, 245)  # orange
+FILL = (214, 122, 24)             # BGR: crisp blue body (male / classic)
+FILL_FEMALE = (176, 98, 228)       # BGR: warm rose-pink body (female)
+OUTLINE_IDLE = (255, 220, 130)     # light blue rim
+OUTLINE_IDLE_FEMALE = (232, 194, 255)  # soft light pink rim
+OUTLINE_GOOD = (80, 200, 75)       # green
+OUTLINE_ADJUST = (45, 165, 250)    # orange
+
+
+def body_palette(name=None):
+    """(fill_bgr, idle_rim_bgr) for the selected silhouette body."""
+    if (name or _BODY) == "makehuman-female":
+        return FILL_FEMALE, OUTLINE_IDLE_FEMALE
+    return FILL, OUTLINE_IDLE
 
 
 class SilhouetteGuide:
     def __init__(self):
         self.elapsed = 0.
         self._last = None
+        self.guided_angle = 0.
+        self._phase_label = "Repos"
+        self.rest_idle_sec = 0.
 
-    def advance(self, mode, now=None):
-        """The demo runs before and during the session, freezes in pause, restarts from rest after a break."""
+    def advance(self, mode, now=None, phase=None, angle=None, target=90., hold=1., tracking_ok=True):
+        """Demo before Start; once running, wait at rest until the patient lifts, then pace slowly with them."""
         now = time.monotonic() if now is None else now
         if self._last is None or now - self._last > .75:
+            dt = 0.
             self.elapsed = 0.  # just switched on: start from the resting position
+            self.guided_angle = 0.
+            self.rest_idle_sec = 0.
         elif mode in ("ready", "running"):
-            self.elapsed += now - self._last
+            dt = max(0., now - self._last)
+            self.elapsed += dt
+        else:
+            dt = 0.
         self._last = now
+
+        if phase is None or mode == "ready":
+            # Pre-session preview (or standalone cycle): smooth demo cycle.
+            self.guided_angle = demonstration_angle(self.elapsed, target, hold)
+            self.rest_idle_sec = 0.
+            return self.elapsed
+
+        if mode != "running":
+            self.rest_idle_sec = 0.
+            return self.elapsed
+
+        # During an active session: stay synchronized with the patient instead of lapping ahead.
+        from src.state_machine import ExercisePhase
+        speed = max(20., float(target) / 2.5)  # ideal slow ~2.5s concentric / eccentric tempo
+        user = max(0., float(angle)) if angle is not None else 0.
+        if not tracking_ok or phase == ExercisePhase.REST:
+            self.guided_angle = max(0., self.guided_angle - speed * 1.4 * dt)
+            self._phase_label = "Repos"
+            self.rest_idle_sec = (self.rest_idle_sec + dt) if tracking_ok else 0.
+        elif phase == ExercisePhase.RISING:
+            self.rest_idle_sec = 0.
+            # Lead gently ahead of the arm at the ideal slow tempo without jumping to the top early.
+            desired = min(float(target), max(user + 10., self.guided_angle + speed * dt))
+            if self.guided_angle < desired:
+                self.guided_angle = min(desired, self.guided_angle + max(speed, (desired - self.guided_angle) * 4.) * dt)
+            else:
+                self.guided_angle = max(desired, self.guided_angle - speed * dt)
+            self._phase_label = "Levez"
+        elif phase == ExercisePhase.HOLD:
+            self.rest_idle_sec = 0.
+            step_to = speed * 1.5 * dt
+            if abs(self.guided_angle - target) <= step_to:
+                self.guided_angle = float(target)
+            elif self.guided_angle < target:
+                self.guided_angle += step_to
+            else:
+                self.guided_angle -= step_to
+            self._phase_label = "Maintenez"
+        elif phase == ExercisePhase.LOWERING:
+            self.rest_idle_sec = 0.
+            desired = max(0., min(user, self.guided_angle - speed * dt))
+            self.guided_angle = max(0., self.guided_angle - max(speed, (self.guided_angle - desired) * 3.) * dt)
+            self._phase_label = "Redescendez"
         return self.elapsed
 
-    def step(self, target=90., hold=1.):
+    def ghost_angle(self, target=90., hold=1.):
+        """Angle of the translucent target/demo ghost arm inside or sweeping toward the slice."""
+        if self.rest_idle_sec > 2.0:
+            return demonstration_angle(self.rest_idle_sec - 2.0 + 1.5, target, hold)
+        return float(target)
+
+    def step(self, target=90., hold=1., reactive=False):
         """Current angle and the matching instruction."""
+        if reactive:
+            return self.guided_angle, self._phase_label
         hold = max(.5, hold)
         t = self.elapsed % (6.5 + hold)
         angle = demonstration_angle(self.elapsed, target, hold)
@@ -145,16 +214,28 @@ def demonstration_angle(elapsed, target=90., hold=1.):
     return target * (.5 + .5 * math.cos(math.pi * (t - 4. - hold) / 2.5))
 
 
-def layout(width, height, side=None, body=None):
+def layout(width, height, side=None, body=None, seated=False):
     """Pixel anchors of the ideal position in the displayed (possibly mirrored) frame.
 
     `side` is the screen side of the raised arm ("R" or "L"). The body is centred, unless the
     raised hand would leave a narrow (4:3) picture: then it moves to the other side, just enough.
     "both" (both arms raised, Phase 10.1): centred, and smaller when both hands would not fit
     across the picture, so the patient stands a little further back.
-    `body` holds the proportions (default: the body on screen, see `use_body`).
+    `seated`: upper-body / laptop framing cropped cleanly above lap height.
     """
     body = body or _frames().proportions
+    if seated:
+        # Seated at desk: chest/belly fills lower edge smoothly with room for overhead raise.
+        seated_span = body.head + 0.96
+        sw = (0.86 - 0.08) * height / seated_span
+        sw = min(sw, width * 0.28)
+        cx = width / 2
+        arm_limit, other_limit = width * (1 - EDGE) - body.arm_side * sw, width * EDGE + body.other_side * sw
+        if side == "R":
+            cx = max(min(cx, arm_limit), other_limit)
+        elif side == "L":
+            cx = min(max(cx, width - arm_limit), width - other_limit)
+        return {"cx": cx, "sy": 0.14 * height + body.head * sw, "sw": sw}
     sw = body.shoulder_width * height
     cx = width / 2
     if side == "both":
@@ -175,15 +256,18 @@ def side_facing(arm, mirror=True):
     return "L" if (arm == "right") == bool(mirror) else "R"
 
 
-def layout_side(width, height, facing="L", body=None):
+def layout_side(width, height, facing="L", body=None, seated=False):
     """Ideal side-on position (arm forward): the shoulder joint's pixel and the trunk's length.
 
-    The half body fills the height as from the front (the head 5% below the top, the hanging
-    hand's reach at 98%), smaller if the body and the arm raised forward would not fit across.
-    Across, the two are centred together: the patient stands a little behind the middle of the
-    picture, with room in front of them for the arm. `facing` is the screen side they face.
+    When `seated`, trims lower lap reach and scales cleanly for laptop desk sitting distance.
     """
     body = body or _side_frames().proportions
+    if seated:
+        trunk = (0.86 - 0.12) * height / (body.head + 0.92)
+        trunk = min(trunk, width * (1 - 2 * EDGE) / (body.front + body.back))
+        ahead = (body.front - body.back) / 2 * trunk
+        return {"cx": width / 2 + (ahead if facing == "L" else -ahead), "sy": 0.12 * height + body.head * trunk,
+                "trunk": trunk}
     trunk = (BOTTOM - TOP) * height / (body.head + body.reach)
     trunk = min(trunk, width * (1 - 2 * EDGE) / (body.front + body.back))
     ahead = (body.front - body.back) / 2 * trunk
@@ -208,7 +292,8 @@ def half_body(channels, shoulders, reach_below=REACH_BELOW_SHOULDERS):
     return _cut_below(channels, (ly + ry) / 2 + reach_below * width, FADE * width)
 
 
-def patient_alignment(landmarks, width, height, mirror=True, min_visibility=.5, side=None):
+def patient_alignment(landmarks, width, height, mirror=True, min_visibility=.5, side=None,
+                      min_scale=.78, max_scale=TOO_CLOSE, seated=False):
     """Compare the patient's shoulders with the silhouette's; None when they are not both visible.
 
     Returns (is_aligned, advice) with advice phrased from the patient's own point of view.
@@ -224,12 +309,12 @@ def patient_alignment(landmarks, width, height, mirror=True, min_visibility=.5, 
         xs = [width - x for x in xs]
     mid_x, mid_y = sum(xs) / 2, (left.y + right.y) / 2 * height
     span = math.hypot(xs[0] - xs[1], (left.y - right.y) * height)
-    ideal = layout(width, height, side)
+    ideal = layout(width, height, side, seated=seated)
     sw = ideal["sw"]
     scale, dx, dy = span / sw, (mid_x - ideal["cx"]) / sw, (mid_y - ideal["sy"]) / sw
-    if scale < .78:
+    if scale < min_scale:
         return False, "Approchez-vous un peu"
-    if scale > TOO_CLOSE:
+    if scale > max_scale:
         return False, "Reculez un peu"
     if abs(dx) > .3:
         # In a mirror view, the image follows the patient's own left/right.
@@ -248,16 +333,11 @@ SIDE_PROBLEMS = {"side_on": "Tournez-vous de côté", "wrong_side": "Faites demi
                  "show_side": "Montrez l'épaule, le coude et la hanche"}
 
 
-def side_alignment(landmarks, world_landmarks, width, height, arm, mirror=True, min_visibility=.5):
-    """Side-on (arm forward): compare the patient with the side silhouette; None when nobody is seen.
-
-    First the side-on checks (side-on, the working arm nearest the camera, its shoulder, elbow
-    and hip seen), then the place: the trunk's length against the silhouette's (too far, too
-    close), the shoulder across (a step forward or back: side-on, that moves the patient across
-    the picture) and up or down (the camera's height). Returns (is_aligned, advice) like
-    `patient_alignment`, the advice phrased for someone standing side-on.
-    """
+def side_alignment(landmarks, world_landmarks, width, height, arm, mirror=True, min_visibility=.5,
+                   min_scale=.78, max_scale=TOO_CLOSE, seated=False):
+    """Side-on (arm forward): compare the patient with the side silhouette; None when nobody is seen."""
     from src.cues import Cue
+    from src.geometry import side_trunk_length, to_measurement_space
     from src.session_processor import SIDES, side_check
     if not landmarks or len(landmarks) < 33:
         return None
@@ -268,17 +348,21 @@ def side_alignment(landmarks, world_landmarks, width, height, arm, mirror=True, 
         key = {Cue.SIDE_ON: "side_on", Cue.WRONG_SIDE: "wrong_side"}.get(problem, "show_side")
         return False, SIDE_PROBLEMS[key]
     shoulder, hip = (landmarks[i] for i in SIDES[arm][:2])
-    xs = [p.x * width for p in (shoulder, hip)]
-    if mirror:
-        xs = [width - x for x in xs]
-    trunk = math.hypot(xs[0] - xs[1], (shoulder.y - hip.y) * height)
+    pts = to_measurement_space(landmarks, width, height)
+    trunk_meas, hip_ok = side_trunk_length(pts, arm, min_visibility, raw_landmarks=landmarks)
+    sx = (width - shoulder.x * width) if mirror else shoulder.x * width
+    if hip_ok:
+        hx = (width - hip.x * width) if mirror else hip.x * width
+        trunk = math.hypot(sx - hx, (shoulder.y - hip.y) * height)
+    else:
+        trunk = (trunk_meas or .45) * height
     facing = side_facing(arm, mirror)
-    ideal = layout_side(width, height, facing)
+    ideal = layout_side(width, height, facing, seated=seated)
     unit = ideal["trunk"]
-    scale, dx, dy = trunk / unit, (xs[0] - ideal["cx"]) / unit, (shoulder.y * height - ideal["sy"]) / unit
-    if scale < .78:
+    scale, dx, dy = trunk / unit, (sx - ideal["cx"]) / unit, (shoulder.y * height - ideal["sy"]) / unit
+    if scale < min_scale:
         return False, "Approchez-vous de la caméra"
-    if scale > TOO_CLOSE:
+    if scale > max_scale:
         return False, "Éloignez-vous de la caméra"
     if abs(dx) > .3:
         # Too far toward the side they face: a step back; toward their back: a step forward.
@@ -321,12 +405,13 @@ class _Frames:
         self.proportions = Proportions.from_meta(meta)
         self._cache = {}
 
-    def _frame(self, index, width, height, side):
-        key = (index, width, height, side)
+    def _frame(self, index, width, height, side, seated=False):
+        key = (index, width, height, side, bool(seated))
         if key not in self._cache:
             if len(self._cache) > 80:
                 self._cache.clear()
-            channels = half_body(_read_frame(self.dir, self.angles[index]), self.shoulders, self.proportions.reach)
+            reach = min(self.proportions.reach, 0.94) if seated else self.proportions.reach
+            channels = half_body(_read_frame(self.dir, self.angles[index]), self.shoulders, reach)
             left, right = self.shoulders
             if side == "L":  # the frames raise the screen-right arm: mirror them
                 channels = channels[:, ::-1]
@@ -335,23 +420,23 @@ class _Frames:
                 mid = int(round((left[0] + right[0]) / 2))
                 half = channels[:, mid:]
                 channels = np.ascontiguousarray(np.concatenate([half[:, ::-1], half], axis=1))
-                centre, reach = half.shape[1], right[0] - mid
-                left, right = (centre - reach, right[1]), (centre + reach, right[1])
-            ideal = layout(width, height, side, self.proportions)
+                centre, reach_x = half.shape[1], right[0] - mid
+                left, right = (centre - reach_x, right[1]), (centre + reach_x, right[1])
+            ideal = layout(width, height, side, self.proportions, seated=seated)
             scale = ideal["sw"] / max(1., float(np.hypot(*(np.subtract(right, left)))))
             mid = (np.add(left, right)) / 2 * scale
             self._cache[key] = _placed(channels, scale, (ideal["cx"] - mid[0], ideal["sy"] - mid[1]), width, height)
         return self._cache[key]
 
-    def channels(self, width, height, side, angle):
+    def channels(self, width, height, side, angle, seated=False):
         """Blend the two nearest frames: (shading, rim, coverage) uint8 crop and its placement."""
         angle = float(np.clip(angle, self.angles[0], self.angles[-1]))
         pos = float(np.interp(angle, self.angles, np.arange(len(self.angles))))
         i0 = int(pos); i1 = min(i0 + 1, len(self.angles) - 1); t = pos - i0
-        a, at = self._frame(i0, width, height, side)
+        a, at = self._frame(i0, width, height, side, seated=seated)
         if t < .04 or i1 == i0:
             return a, at
-        b, _ = self._frame(i1, width, height, side)
+        b, _ = self._frame(i1, width, height, side, seated=seated)
         if a.shape != b.shape:
             return a, at
         return cv2.addWeighted(a, 1 - t, b, t, 0), at
@@ -371,17 +456,18 @@ class _SideFrames(_Frames):
         self.proportions = SideProportions.from_meta(meta)
         self._cache = {}
 
-    def _frame(self, index, width, height, facing):
-        key = (index, width, height, facing)
+    def _frame(self, index, width, height, facing, seated=False):
+        key = (index, width, height, facing, bool(seated))
         if key not in self._cache:
             if len(self._cache) > 80:
                 self._cache.clear()
             sx, sy = self.shoulder
+            reach = min(self.proportions.reach, 0.90) if seated else self.proportions.reach
             channels = _cut_below(_read_frame(self.dir, self.angles[index]),
-                                  sy + self.proportions.reach * self.trunk, FADE * self.trunk)
+                                  sy + reach * self.trunk, FADE * self.trunk)
             if facing == "R":
                 channels, sx = np.ascontiguousarray(channels[:, ::-1]), self.size[0] - sx
-            ideal = layout_side(width, height, facing, self.proportions)
+            ideal = layout_side(width, height, facing, self.proportions, seated=seated)
             scale = ideal["trunk"] / self.trunk
             self._cache[key] = _placed(channels, scale, (ideal["cx"] - sx * scale, ideal["sy"] - sy * scale),
                                        width, height)
@@ -432,59 +518,269 @@ def _side_frames():
     return _SIDE_FRAMES
 
 
-def silhouette_coverage(width, height, active_side, angle, side_view=False):
+def silhouette_coverage(width, height, active_side, angle, side_view=False, seated=False):
     """Coverage (0..1, float32, full video size) of the 3D body at the ideal position.
 
     `side_view`: the body seen side-on (arm forward), `active_side` then being the side it faces."""
-    data, (x, y) = (_side_frames() if side_view else _frames()).channels(width, height, active_side, angle)
+    data, (x, y) = (_side_frames() if side_view else _frames()).channels(
+        width, height, active_side, angle, seated=seated
+    )
     out = np.zeros((height, width), np.float32)
     out[y:y + data.shape[0], x:x + data.shape[1]] = data[..., 2] / 255.
     return out
 
 
-def draw_silhouette(frame, angle, active_side, alignment=None, opacity=.30, side_view=False):
+def _draw_target_ghost_arm(frame, base_angle, ghost_angle, active_side, side_view=False,
+                           color=(105, 225, 140), seated=False):
+    """Overlay only the faint translucent raised ghost arm (no torso/head doubling) into the slice."""
+    if ghost_angle is None or abs(float(ghost_angle) - max(5., float(base_angle))) <= 8.:
+        return
+    h, w = frame.shape[:2]
+    base_cov = silhouette_coverage(w, h, active_side, max(5., float(base_angle)), side_view=side_view, seated=seated)
+    ghost_cov = silhouette_coverage(w, h, active_side, max(5., float(ghost_angle)), side_view=side_view, seated=seated)
+    arm = np.clip(ghost_cov - base_cov * 1.05, 0., 1.)
+    if float(arm.max()) < .12:
+        return
+    kernel = np.ones((5, 5), np.uint8)
+    mask = cv2.morphologyEx((arm > .22).astype(np.uint8), cv2.MORPH_OPEN, kernel)
+    if not mask.any():
+        return
+    arm = cv2.multiply(arm, cv2.GaussianBlur(mask.astype(np.float32), (5, 5), 0))
+    edge = cv2.dilate(mask, np.ones((3, 3), np.uint8)) - mask
+    alpha = np.clip(arm * .26 + edge.astype(np.float32) * .42, 0., .58)
+    fill = np.array(color, dtype=np.float32)
+    bright = np.array((225, 255, 235), dtype=np.float32)
+    fg = arm[..., None] * fill + edge[..., None].astype(np.float32) * bright
+    blended = frame.astype(np.float32) * (1. - alpha[..., None]) + fg * alpha[..., None]
+    frame[:] = np.clip(blended, 0, 255).astype(np.uint8)
+
+
+def _draw_target_arc(frame, center, radius, side, target_min=80., target_max=100.,
+                     color=(90, 210, 125), side_view=False, active_angle=0., patient_angle=None,
+                     lang="fr", progressive_rom=False, previous_best=None, session_best=None):
+    """Translucent movement sector, curved upward guide arrow, live patient needle, and badge."""
+    cx, cy = int(round(center[0])), int(round(center[1]))
+    r = max(28, int(round(radius)))
+    overlay = frame.copy()
+    sign = (1 if side == "L" else -1) if side_view else (-1 if side == "R" else 1)
+
+    def _deg(arm_deg):
+        return 90. + sign * float(arm_deg)
+
+    measured = active_angle if patient_angle is None else float(patient_angle)
+    if progressive_rom:
+        arc_low, arc_high = 15., 150.
+        a0, a1 = min(_deg(arc_low), _deg(arc_high)), max(_deg(arc_low), _deg(arc_high))
+        cv2.ellipse(overlay, (cx, cy), (r, r), 0, a0, a1, (150, 185, 160), -1, cv2.LINE_AA)
+        cv2.addWeighted(overlay, 0.14, frame, 0.86, 0, frame)
+        cv2.ellipse(frame, (cx, cy), (r, r), 0, a0, a1, (150, 195, 170), 1, cv2.LINE_AA)
+        prev_mark = float(previous_best) if previous_best is not None else None
+        achieved_peak = max(measured, float(session_best or 0.))
+        if achieved_peak > 18.:
+            p0, p1 = min(_deg(15.), _deg(min(150., achieved_peak))), max(_deg(15.), _deg(min(150., achieved_peak)))
+            ov2 = frame.copy()
+            beat = prev_mark is not None and achieved_peak >= prev_mark
+            fill_col = OUTLINE_GOOD if beat else color
+            cv2.ellipse(ov2, (cx, cy), (r, r), 0, p0, p1, fill_col, -1, cv2.LINE_AA)
+            cv2.addWeighted(ov2, 0.24, frame, 0.76, 0, frame)
+        if prev_mark is not None and 15. <= prev_mark <= 155.:
+            m_rad = math.radians(_deg(prev_mark))
+            mx, my = int(round(cx + r * math.cos(m_rad))), int(round(cy + r * math.sin(m_rad)))
+            cv2.line(frame, (cx, cy), (mx, my), (70, 200, 250), 2, cv2.LINE_AA)
+            cv2.circle(frame, (mx, my), 5, (70, 200, 250), -1, cv2.LINE_AA)
+        in_zone = prev_mark is not None and measured >= prev_mark
+        near_zone = prev_mark is not None and (prev_mark - 10.) <= measured < prev_mark
+        sector_color = OUTLINE_GOOD if (in_zone or (prev_mark is None and measured > 25.)) else color
+        arrow_end = min(130., (prev_mark + 5.) if prev_mark else 90.)
+        tag_anchor_deg = prev_mark if prev_mark else 85.
+        tag = (("Record battu!" if lang == "fr" else "New best!") if in_zone
+               else (f"{'Record' if lang == 'fr' else 'Best'} {prev_mark:.0f}°" if prev_mark is not None
+                     else ("Votre max" if lang == "fr" else "Your max")))
+    else:
+        start, end = _deg(target_min), _deg(target_max)
+        a0, a1 = min(start, end), max(start, end)
+        in_zone = target_min <= measured <= target_max
+        near_zone = not in_zone and (target_min - 12.) <= measured < target_min
+        sector_color = OUTLINE_GOOD if in_zone else color
+        cv2.ellipse(overlay, (cx, cy), (r, r), 0, a0, a1, sector_color, -1, cv2.LINE_AA)
+        cv2.addWeighted(overlay, 0.30 if in_zone else 0.21, frame, 0.70 if in_zone else 0.79, 0, frame)
+        cv2.ellipse(frame, (cx, cy), (r, r), 0, a0, a1, sector_color, 2 if not in_zone else 3, cv2.LINE_AA)
+        for deg in (a0, a1):
+            rad = math.radians(deg)
+            cv2.line(frame, (cx, cy), (int(round(cx + r * math.cos(rad))), int(round(cy + r * math.sin(rad)))),
+                     sector_color, 1, cv2.LINE_AA)
+        arrow_end = max(18., float(target_min) - 5.)
+        tag_anchor_deg = (target_min + target_max) / 2.
+        tag = ("Tenez !" if in_zone else "Zone cible") if lang == "fr" else ("Hold!" if in_zone else "Target zone")
+
+    # Curved upward arrow from resting position (18 deg) along the movement direction.
+    arrow_r = max(18, int(round(r * .74)))
+    if arrow_end > 26.:
+        pts = [
+            (int(round(cx + arrow_r * math.cos(math.radians(_deg(a))))),
+             int(round(cy + arrow_r * math.sin(math.radians(_deg(a))))))
+            for a in np.linspace(18., arrow_end, 8)
+        ]
+        for i in range(len(pts) - 2):
+            cv2.line(frame, pts[i], pts[i + 1], sector_color, 2, cv2.LINE_AA)
+        cv2.arrowedLine(frame, pts[-2], pts[-1], sector_color, 2, cv2.LINE_AA, tipLength=0.55)
+
+    # Live arm indicator needle so the patient sees their elevation along the arc.
+    if patient_angle is not None:
+        p_deg = float(np.clip(measured, 0., 155.))
+        prad = math.radians(_deg(p_deg))
+        px, py = int(round(cx + r * math.cos(prad))), int(round(cy + r * math.sin(prad)))
+        needle_color = (85, 235, 95) if in_zone else ((40, 200, 255) if near_zone else ((45, 165, 250) if (not progressive_rom and measured > target_max) else (255, 240, 170)))
+        cv2.line(frame, (cx, cy), (px, py), needle_color, 3, cv2.LINE_AA)
+        cv2.circle(frame, (px, py), 6, needle_color, -1, cv2.LINE_AA)
+        cv2.circle(frame, (px, py), 7, (255, 255, 255), 1, cv2.LINE_AA)
+
+    # Crisp pill label beside the outer arc of the slice (ASCII-clean for OpenCV).
+    mid_rad = math.radians(_deg(tag_anchor_deg))
+    lx = int(round(cx + (r + 14) * math.cos(mid_rad)))
+    ly = int(round(cy + (r + 14) * math.sin(mid_rad)))
+    (tw, th), _ = cv2.getTextSize(tag, cv2.FONT_HERSHEY_SIMPLEX, 0.46, 1)
+    bx0 = min(max(4, lx - (tw + 12 if math.cos(mid_rad) < 0 else 0)), max(4, frame.shape[1] - tw - 16))
+    by0 = min(max(4, ly - th // 2 - 4), max(4, frame.shape[0] - th - 12))
+    cv2.rectangle(frame, (bx0, by0), (bx0 + tw + 12, by0 + th + 8), (24, 34, 40), -1, cv2.LINE_AA)
+    cv2.rectangle(frame, (bx0, by0), (bx0 + tw + 12, by0 + th + 8), sector_color, 1, cv2.LINE_AA)
+    cv2.putText(frame, tag, (bx0 + 6, by0 + th + 3), cv2.FONT_HERSHEY_SIMPLEX, 0.46, (255, 255, 255), 1, cv2.LINE_AA)
+
+    cv2.circle(frame, (cx, cy), 5, sector_color, -1, cv2.LINE_AA)
+    cv2.circle(frame, (cx, cy), 7, (255, 255, 255), 1, cv2.LINE_AA)
+
+
+def _draw_chair_guide(frame, ideal, active_side, side_view, edge_color):
+    """Draw a subtle translucent chair backrest/seat contour so seated mode reads visibly as seated."""
+    h, w = frame.shape[:2]
+    overlay = frame.copy()
+    cx, sy = float(ideal["cx"]), float(ideal["sy"])
+    if side_view:
+        u = float(ideal["trunk"])
+        back_dir = 1.0 if active_side == "L" else -1.0
+        bx = int(round(cx + back_dir * 0.34 * u))
+        fx = int(round(cx - back_dir * 0.56 * u))
+        top_y = max(8, int(round(sy + 0.08 * u)))
+        seat_y = min(h - 10, int(round(sy + 0.96 * u)))
+        pts = np.array([
+            [bx, top_y],
+            [bx + int(round(back_dir * 0.08 * u)), seat_y],
+            [fx, seat_y],
+        ], np.int32)
+        cv2.polylines(overlay, [pts], False, edge_color, max(4, int(round(u * 0.06))), cv2.LINE_AA)
+        cv2.circle(overlay, (bx, top_y), max(5, int(round(u * 0.06))), edge_color, -1, cv2.LINE_AA)
+        cv2.line(overlay, (bx, seat_y), (bx, h - 2), edge_color, max(3, int(round(u * 0.04))), cv2.LINE_AA)
+    else:
+        u = float(ideal["sw"])
+        hw = int(round(u * 0.62))
+        top_y = max(8, int(round(sy + 0.16 * u)))
+        seat_y = min(h - 10, int(round(sy + 0.96 * u)))
+        x0, x1 = max(4, int(round(cx - hw))), min(w - 4, int(round(cx + hw)))
+        cv2.rectangle(overlay, (x0, top_y), (x1, seat_y), edge_color, -1, cv2.LINE_AA)
+        cv2.rectangle(frame, (x0, top_y), (x1, seat_y), edge_color, 2, cv2.LINE_AA)
+        cv2.line(overlay, (max(4, x0 - int(round(u * 0.18))), seat_y),
+                 (min(w - 4, x1 + int(round(u * 0.18))), seat_y), edge_color, 4, cv2.LINE_AA)
+    cv2.addWeighted(overlay, 0.22, frame, 0.78, 0, frame)
+
+
+def draw_silhouette(frame, angle, active_side, alignment=None, opacity=.28, side_view=False,
+                    target_range=(80., 100.), show_guides=False, patient_angle=None,
+                    ghost_angle=None, lang="fr", progressive_rom=False, previous_best=None,
+                    session_best=None, seated=False):
     """Blend the translucent 3D body into a BGR frame in place.
 
-    Its body stays see-through (about 30%); the fresnel rim glows brighter in the
-    placement colour so the outline reads clearly over any background. `side_view`: the
-    body seen side-on (arm forward), facing the screen side `active_side`.
+    Supports blue (male/classic) and pink (female) body palettes; rim glows green/orange
+    for alignment and adds subtle edge contrast so it remains clear over bright walls.
+    When `seated=True`, draws a translucent chair guide and crops at laptop desk height.
     """
     h, w = frame.shape[:2]
-    data, (x, y) = (_side_frames() if side_view else _frames()).channels(w, h, active_side, max(5., angle))
+    fill, idle_rim = body_palette()
+    edge = idle_rim if alignment is None else OUTLINE_GOOD if alignment[0] else OUTLINE_ADJUST
+    if seated:
+        ideal_chair = layout_side(w, h, active_side, seated=True) if side_view else layout(w, h, active_side, seated=True)
+        _draw_chair_guide(frame, ideal_chair, active_side, side_view, edge)
+    data, (x, y) = (_side_frames() if side_view else _frames()).channels(
+        w, h, active_side, max(5., angle), seated=seated
+    )
     if data.size == 0:
         return frame
     full = (data.shape[1], data.shape[0])
     # The body is soft and smooth: colour it at half resolution, blend at full resolution.
     small = cv2.resize(data, (max(1, full[0] // 2), max(1, full[1] // 2)), interpolation=cv2.INTER_AREA)
     shade, rim, cover = cv2.split(small.astype(np.float32) * (1 / 255.))
-    edge = OUTLINE_IDLE if alignment is None else OUTLINE_GOOD if alignment[0] else OUTLINE_ADJUST
-    alpha = cv2.multiply(cover, np.clip(rim * .6 + opacity, 0, .92))
-    base = cv2.multiply(shade * .6 + .55, 1 - rim)
-    premultiplied = cv2.merge([(base * fill + rim * glow) * alpha for fill, glow in zip(FILL, edge)])
+    alpha = cv2.multiply(cover, np.clip(rim * .78 + opacity, 0, .94))
+    base = cv2.multiply(shade * .65 + .52, 1 - rim)
+    premultiplied = cv2.merge([(base * f + rim * glow) * alpha for f, glow in zip(fill, edge)])
     premultiplied = cv2.resize(premultiplied, full, interpolation=cv2.INTER_LINEAR)
     keep = cv2.resize(1 - alpha, full, interpolation=cv2.INTER_LINEAR)
     region = frame[y:y + data.shape[0], x:x + data.shape[1]]
     blended = region.astype(np.float32) * keep[..., None] + premultiplied
     region[:] = np.clip(blended, 0, 255).astype(np.uint8)
+
+    if show_guides:
+        t0, t1 = target_range
+        g_angle = (t0 + t1) / 2. if ghost_angle is None else float(ghost_angle)
+        _draw_target_ghost_arm(frame, angle, g_angle, active_side, side_view=side_view, seated=seated)
+        arc_color = OUTLINE_GOOD if (alignment and alignment[0]) else (90, 210, 125)
+        if side_view:
+            ideal = layout_side(w, h, active_side, seated=seated)
+            _draw_target_arc(frame, (ideal["cx"], ideal["sy"]), ideal["trunk"] * 1.05,
+                             active_side, t0, t1, arc_color, side_view=True,
+                             active_angle=angle, patient_angle=patient_angle, lang=lang,
+                             progressive_rom=progressive_rom, previous_best=previous_best,
+                             session_best=session_best)
+        else:
+            ideal = layout(w, h, active_side, seated=seated)
+            sides = ("L", "R") if active_side == "both" else (active_side,)
+            for s in sides:
+                sx = ideal["cx"] + (ideal["sw"] / 2 if s == "R" else -ideal["sw"] / 2)
+                _draw_target_arc(frame, (sx, ideal["sy"]), ideal["sw"] * 1.25,
+                                 s, t0, t1, arc_color, side_view=False,
+                                 active_angle=angle, patient_angle=patient_angle, lang=lang,
+                                 progressive_rom=progressive_rom, previous_best=previous_best,
+                                 session_best=session_best)
     return frame
 
 
-def silhouette_frame(video, analysis, mode, processor, mirror, guide, now=None):
+def silhouette_frame(video, analysis, mode, processor, mirror, guide, now=None, lang="fr"):
     """Draw the guide on the displayed camera frame; returns (instruction, placement text, alignment)."""
-    guide.advance(mode, now)
     abduction = processor.config.abduction
-    target = (abduction.target_min_deg + abduction.target_max_deg) / 2
-    angle, instruction = guide.step(target, processor.config.timing.min_hold_time_sec)
+    progressive = getattr(processor, "progressive_rom", False)
+    previous_best = getattr(processor, "previous_best_deg", None)
+    session_best = getattr(processor, "session_best_deg", None)
+    seated = bool(getattr(getattr(processor, "plan", None), "seated", False))
+    target_min, target_max = abduction.target_min_deg, abduction.target_max_deg
+    target = (min(125., previous_best + 5.) if previous_best is not None else 90.) if progressive else (target_min + target_max) / 2
+    hold = processor.config.timing.min_hold_time_sec
+    reactive = mode == "running"
+    phase = getattr(analysis, "phase", None)
+    status = getattr(analysis, "status", "")
+    calibrating = (mode == "running" and status == "CALIBRATION")
+    tracking_ok = status not in ("CALIBRATION", "SUIVI PERDU", "POSITION A AJUSTER", "EPAULES PRETES")
+    user_angle = (getattr(analysis, "metrics", None) or {}).get("abduction")
+    guide.advance(mode, now, phase=phase, angle=user_angle, target=target, hold=hold, tracking_ok=tracking_ok)
+    angle, instruction = guide.step(target, hold, reactive=reactive)
+    ghost = guide.ghost_angle(target, hold) if reactive else target
     h, w = video.shape[:2]
     landmarks = getattr(analysis, "landmarks", None)
+    filtering = getattr(getattr(processor, "config", None), "filtering", None)
+    min_vis = getattr(filtering, "min_landmark_visibility", .5)
+    min_s, max_s = (.65 if seated else .70, 1.45 if seated else 1.32) if progressive else (.78, TOO_CLOSE)
     if getattr(processor, "side_view", False):  # camera beside the patient (arm forward): seen side-on
-        filtering = getattr(getattr(processor, "config", None), "filtering", None)
         alignment = side_alignment(landmarks, getattr(analysis, "world_landmarks", None), w, h, processor.arm,
-                                   mirror, getattr(filtering, "min_landmark_visibility", .5))
-        draw_silhouette(video, angle, side_facing(processor.arm, mirror), alignment, side_view=True)
+                                   mirror, min_vis, min_scale=min_s, max_scale=max_s, seated=seated)
+        draw_silhouette(video, angle, side_facing(processor.arm, mirror), alignment, side_view=True,
+                        target_range=(target_min, target_max), show_guides=not calibrating,
+                        patient_angle=user_angle, ghost_angle=ghost, lang=lang,
+                        progressive_rom=progressive, previous_best=previous_best,
+                        session_best=session_best, seated=seated)
     else:
         side = exercise_screen_side(processor.arm, mirror)
-        alignment = patient_alignment(landmarks, w, h, mirror, side=side)
-        draw_silhouette(video, angle, side, alignment)
+        alignment = patient_alignment(landmarks, w, h, mirror, min_visibility=min_vis, side=side,
+                                      min_scale=min_s, max_scale=max_s, seated=seated)
+        draw_silhouette(video, angle, side, alignment, target_range=(target_min, target_max),
+                        show_guides=not calibrating, patient_angle=user_angle, ghost_angle=ghost, lang=lang,
+                        progressive_rom=progressive, previous_best=previous_best,
+                        session_best=session_best, seated=seated)
     placement = "Placez-vous dans la silhouette" if alignment is None else alignment[1]
     return instruction, placement, alignment

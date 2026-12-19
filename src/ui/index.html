@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mouvement · Shoulder Rehab Studio</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Slim Clinical Topbar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge"><i data-lucide="activity" class="icon-brand"></i></div>
+        <div class="brand-title">mouvement</div>
+      </div>
+
+      <nav class="stepper hidden" id="flowStepper">
+        <div class="step-pill" data-step="pain"><span class="step-dot">1</span><span data-i18n="stepPain">Pain</span></div>
+        <div class="step-pill" data-step="ex1"><span class="step-dot">2</span><span data-i18n="stepEx1">Exercise 1</span></div>
+        <div class="step-pill" data-step="ex2"><span class="step-dot">3</span><span data-i18n="stepEx2">Exercise 2</span></div>
+        <div class="step-pill" data-step="summary"><span class="step-dot">4</span><span data-i18n="stepSummary">Summary</span></div>
+      </nav>
+
+      <div class="header-actions">
+        <div class="patient-chip hidden" id="patientChip">
+          <i data-lucide="user-check" class="icon-xs"></i>
+          <span id="patientChipText"></span>
+        </div>
+        <div class="select-wrap" title="Select Camera">
+          <i data-lucide="video" class="icon-xs select-icon"></i>
+          <select class="header-select" id="cameraSelect"></select>
+        </div>
+        <button class="btn-icon" id="btnRefreshCams" title="Scan Cameras"><i data-lucide="refresh-cw" class="icon-xs"></i></button>
+        <button class="btn-icon" id="btnMute" title="Toggle Voice"><i data-lucide="volume-2" class="icon-sm"></i></button>
+        <button class="btn-ghost with-icon" id="btnLang"><i data-lucide="languages" class="icon-xs"></i><span id="langLabel">FR</span></button>
+        <button class="btn-ghost with-icon hidden" id="btnLogout"><i data-lucide="log-out" class="icon-xs"></i><span data-i18n="switchUser">Switch User</span></button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- 1. AUTH GATE (Laptop Split: Full Willy Stage Left + Patient Form Right) -->
+      <section class="view fade-in" id="viewAuth">
+        <div class="auth-split">
+          <div class="auth-willy-col">
+            <div class="willy-bubble-top">
+              <div class="willy-tag"><i data-lucide="sparkles" class="icon-xxs"></i> Willy Coach</div>
+              <h1 data-i18n="authHeading">Hi! Sign in to start your session</h1>
+              <p class="subtitle" data-i18n="authSub">Pick a test account or register your profile on the right.</p>
+            </div>
+            <div class="auth-willy-floor">
+              <img class="willy-sprite willy-hero" data-willy-img src="/api/willy.png" alt="Willy Coach" />
+            </div>
+            <div class="proto-strip">
+              <span><i data-lucide="heart-pulse" class="icon-xxs"></i> <span data-i18n="proto1">1. Check-In & Pain</span></span>
+              <i data-lucide="chevron-right" class="icon-xxs proto-sep"></i>
+              <span data-i18n="proto2">2. Abduction (2 reps)</span>
+              <i data-lucide="chevron-right" class="icon-xxs proto-sep"></i>
+              <span data-i18n="proto3">3. Flexion (2 reps)</span>
+              <i data-lucide="chevron-right" class="icon-xxs proto-sep"></i>
+              <span data-i18n="proto4">4. Summary</span>
+            </div>
+          </div>
+
+          <div class="auth-form-col">
+            <div class="auth-tabs">
+              <button class="tab-btn active" id="tabExisting"><i data-lucide="key-round" class="icon-xs"></i> <span data-i18n="existingUserTab">Existing Patient (Code)</span></button>
+              <button class="tab-btn" id="tabNew"><i data-lucide="user-plus" class="icon-xs"></i> <span data-i18n="newUserTab">New Patient</span></button>
+            </div>
+
+            <!-- Existing User Panel -->
+            <div class="card auth-card" id="panelExisting">
+              <label class="field-label" for="codeInput" data-i18n="enterCodeLabel">Enter your 6-digit personal code</label>
+              <div class="code-row">
+                <input id="codeInput" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="off" />
+                <button class="btn-primary with-icon" id="btnLogin"><span data-i18n="signInBtn">Sign In</span><i data-lucide="arrow-right" class="icon-sm"></i></button>
+              </div>
+              <div class="form-error hidden" id="loginError"></div>
+
+              <div class="demo-section">
+                <div class="demo-label" data-i18n="quickDemoLabel">Quick Test Accounts</div>
+                <div class="demo-grid" id="demoAccountsGrid"></div>
+              </div>
+            </div>
+
+            <!-- New User Registration Panel -->
+            <form class="card auth-card hidden" id="panelSignup">
+              <div class="form-grid">
+                <div class="field span-2">
+                  <label class="field-label" for="regName" data-i18n="fullName">Full Name</label>
+                  <input id="regName" class="text-input" type="text" required placeholder="e.g. Alex Martin" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="regAge" data-i18n="age">Age</label>
+                  <input id="regAge" class="text-input" type="number" min="5" max="120" value="35" required />
+                </div>
+                <div class="field">
+                  <label class="field-label" data-i18n="sexLabel">3D Model / Sex</label>
+                  <div class="segmented" id="segSex">
+                    <button type="button" class="seg-btn active" data-val="male" data-i18n="sexMale">Man (Blue)</button>
+                    <button type="button" class="seg-btn" data-val="female" data-i18n="sexFemale">Woman (Pink)</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="field-label" data-i18n="armLabel">Affected Shoulder</label>
+                  <div class="segmented" id="segArm">
+                    <button type="button" class="seg-btn active" data-val="right" data-i18n="armRight">Right Arm</button>
+                    <button type="button" class="seg-btn" data-val="left" data-i18n="armLeft">Left Arm</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="field-label" data-i18n="postureLabel">Default Posture</label>
+                  <div class="segmented" id="segSeated">
+                    <button type="button" class="seg-btn active" data-val="true" data-i18n="seatedYes">Seated</button>
+                    <button type="button" class="seg-btn" data-val="false" data-i18n="seatedNo">Standing</button>
+                  </div>
+                </div>
+                <div class="field span-2">
+                  <label class="field-label" for="regReason" data-i18n="reasonLabel">Rehab Goal / Reason (optional)</label>
+                  <input id="regReason" class="text-input" type="text" placeholder="e.g. Post-injury mobility recovery" />
+                </div>
+              </div>
+              <div class="form-error hidden" id="signupError"></div>
+              <div class="form-footer">
+                <button type="submit" class="btn-primary full-width with-icon-center"><i data-lucide="check-circle-2" class="icon-sm"></i><span data-i18n="createProfileBtn">Create Profile & Generate Code</span></button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1b. REGISTERED CODE CONFIRMATION -->
+      <section class="view hidden fade-in" id="viewRegistered">
+        <div class="center-viewport">
+          <div class="card center-card">
+            <img class="willy-sprite willy-sm center-willy" data-willy-img src="/api/willy.png" alt="Willy" />
+            <h2 data-i18n="accountReadyTitle">Your profile is ready!</h2>
+            <p class="subtitle" data-i18n="accountReadySub">Save this 6-digit personal code to load your shoulder progress anytime:</p>
+            <div class="big-code" id="generatedCodeDisplay">------</div>
+            <button class="btn-primary with-icon-center full-width" id="btnContinueRegistered"><span data-i18n="continueToPain">Continue to Pain Check</span><i data-lucide="arrow-right" class="icon-sm"></i></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. DAILY CHECK-IN: POSTURE (Sitting vs Standing) + PAIN CHECK -->
+      <section class="view hidden fade-in" id="viewPain">
+        <div class="pain-split">
+          <!-- Left: Live Willy Coach Stage + Prior Records -->
+          <div class="pain-willy-col">
+            <div class="willy-bubble-top">
+              <div class="willy-tag"><i data-lucide="sparkles" class="icon-xxs"></i> Willy Coach</div>
+              <div class="bubble-lead" id="painWillyTitle">How is your shoulder today?</div>
+              <p class="subtitle" id="painWillySub">Confirm your posture and pain score to start safely.</p>
+            </div>
+            <div class="auth-willy-floor">
+              <img class="willy-sprite willy-pain-hero" data-willy-img src="/api/willy.png" alt="Willy Coach" />
+            </div>
+            <div class="history-mini-strip" id="painRecordStrip"></div>
+          </div>
+
+          <!-- Right: Posture Selection (Before Only) + Smooth Pain Buttons -->
+          <div class="card pain-card">
+            <div class="eyebrow" id="painEyebrow">STEP 1 · PAIN CHECK</div>
+            <h2 id="painHeading">How painful is your shoulder right now?</h2>
+            <p class="subtitle" id="painSub">Select from 0 (no pain) to 10 (severe pain).</p>
+
+            <!-- Sitting vs Standing Check-in for Today -->
+            <div class="posture-check-row" id="painPostureRow">
+              <div class="posture-label-group">
+                <i data-lucide="armchair" class="icon-sm posture-icon"></i>
+                <div>
+                  <strong data-i18n="sessionPostureTitle">Today's Session Posture</strong>
+                  <span data-i18n="sessionPostureSub">Helps camera tracking when seated close to a laptop.</span>
+                </div>
+              </div>
+              <div class="segmented posture-seg" id="segPainPosture">
+                <button type="button" class="seg-btn" data-val="true"><i data-lucide="armchair" class="icon-xxs"></i> <span data-i18n="seatedYes">Seated</span></button>
+                <button type="button" class="seg-btn" data-val="false"><i data-lucide="person-standing" class="icon-xxs"></i> <span data-i18n="seatedNo">Standing</span></button>
+              </div>
+            </div>
+
+            <div class="pain-scale" id="painScaleGrid"></div>
+            <div class="pain-caption">
+              <span class="tone-good" data-i18n="painLow">0–3 · Mild</span>
+              <span class="tone-warn" data-i18n="painMid">4–6 · Moderate</span>
+              <span class="tone-bad" data-i18n="painHigh">7–10 · Severe</span>
+            </div>
+
+            <div class="high-pain-alert hidden" id="highPainAlert">
+              <div>
+                <strong data-i18n="highPainTitle">High pain reported</strong>
+                <p data-i18n="highPainBody">Resting today is recommended. You can stop cleanly with Willy or continue gently within zero-pain limits.</p>
+              </div>
+              <div class="alert-actions">
+                <button class="btn-outline" id="btnStopHighPain" data-i18n="stopToday">Stop & Rest Today</button>
+                <button class="btn-primary" id="btnForceContinue" data-i18n="continueGently">Continue Gently</button>
+              </div>
+            </div>
+
+            <div class="pain-actions" id="painSubmitRow">
+              <button class="btn-primary with-icon" id="btnSubmitPain"><span data-i18n="confirmPainBtn">Confirm & Preview Exercise</span><i data-lucide="arrow-right" class="icon-sm"></i></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2b. REST TODAY SUMMARY WITH WILLY (When Stopping on High Pain) -->
+      <section class="view hidden fade-in" id="viewRest">
+        <div class="center-viewport">
+          <div class="card rest-card">
+            <div class="willy-bubble-top">
+              <div class="willy-tag"><i data-lucide="heart-handshake" class="icon-xxs"></i> Willy Coach</div>
+              <h2 id="restWillyTitle">Smart call — rest your shoulder today.</h2>
+              <p class="subtitle" id="restWillySub">Safety comes first. Come back for gentle motion when your shoulder feels calmer.</p>
+            </div>
+            <div class="rest-willy-wrap">
+              <img class="willy-sprite willy-rest-hero" data-willy-img src="/api/willy.png" alt="Willy Coach" />
+            </div>
+            <div class="rest-meta-pill" id="restMetaPill">Pain check-in recorded</div>
+            <div class="rest-actions">
+              <button class="btn-outline with-icon" id="btnRestNewCheck"><i data-lucide="refresh-cw" class="icon-xs"></i><span data-i18n="redoCheckinBtn">Re-check Pain</span></button>
+              <button class="btn-primary with-icon" id="btnRestDoneLogout"><i data-lucide="log-out" class="icon-xs"></i><span data-i18n="finishLogoutBtn">Finish Session</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. EXERCISE 3D PREVIEW (2 Reps Fixed) -->
+      <section class="view hidden fade-in" id="viewPreview">
+        <div class="preview-grid">
+          <div class="card stage-card">
+            <div class="stage-top-bar">
+              <span class="chip chip-dark"><i data-lucide="box" class="icon-xxs"></i> 3D DEMONSTRATION</span>
+              <span class="chip chip-teal" id="previewRepsTag">2 REPS</span>
+            </div>
+            <img id="demoStream" class="demo-video" alt="3D Exercise Demonstration" />
+          </div>
+
+          <div class="card info-card">
+            <div class="preview-top-badges">
+              <div class="eyebrow" id="previewCounter">EXERCISE 1 OF 2</div>
+              <div class="chip chip-gentle hidden" id="previewGentlePill"><i data-lucide="feather" class="icon-xxs"></i> <span data-i18n="gentleBadge">Gentle Pace</span></div>
+            </div>
+            <h2 id="previewTitle">Shoulder Abduction</h2>
+
+            <div class="ex1-done-badge hidden" id="previewEx1DoneBadge"></div>
+
+            <div class="shoulder-callout">
+              <i data-lucide="compass" class="icon-sm callout-icon"></i>
+              <span id="previewShoulderHint"></span>
+            </div>
+
+            <div class="record-banner">
+              <i data-lucide="award" class="icon-xs"></i>
+              <span id="previewRecordBanner"></span>
+            </div>
+
+            <ul class="bullet-list" id="previewBullets"></ul>
+
+            <div class="willy-inline-note">
+              <img class="willy-sprite willy-xs" data-willy-img src="/api/willy.png" alt="Willy" />
+              <span id="previewWillyTip">Watch the 3D demonstration — lift at your comfort and hold 1 s at max.</span>
+            </div>
+
+            <div class="preview-footer-row">
+              <button class="btn-outline with-icon hidden" id="btnPreviewRedoEx1"><i data-lucide="rotate-ccw" class="icon-xs"></i><span data-i18n="redoEx1Btn">Redo Exercise 1</span></button>
+              <button class="btn-primary btn-lg with-icon-center flex-1" id="btnStartExercise"><i data-lucide="play" class="icon-sm"></i><span data-i18n="startExerciseBtn">Start Exercise (2 Reps)</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. LIVE EXERCISE STUDIO -->
+      <section class="view hidden fade-in" id="viewExercise">
+        <div class="studio-grid">
+          <div class="card live-stage-card">
+            <div class="live-hud-top">
+              <div class="status-pill" id="alignPill">Positioning…</div>
+              <div class="hud-right-group">
+                <div class="chip chip-gentle hidden" id="liveGentlePill"><i data-lucide="feather" class="icon-xxs"></i> <span data-i18n="gentleBadge">Gentle</span></div>
+                <button class="hud-mini-btn with-icon" id="btnMirror" title="Flip Camera"><i data-lucide="flip-horizontal-2" class="icon-xs"></i><span data-i18n="mirrorBtn">Mirror</span></button>
+              </div>
+            </div>
+
+            <img id="liveStream" class="live-video" alt="Live Camera Feed" />
+
+            <!-- Calibration Loader Overlay -->
+            <div class="cal-overlay hidden" id="calOverlay">
+              <div class="cal-head">
+                <span data-i18n="calibratingBadge">CALIBRATING POSTURE</span>
+                <span id="calPct">0%</span>
+              </div>
+              <div class="cal-bar"><div class="cal-fill" id="calBarFill"></div></div>
+              <p id="calSubtitle">Keep your arm relaxed down for 3 seconds…</p>
+            </div>
+
+            <div class="recorded-toast hidden" id="calDoneToast"><i data-lucide="check-circle-2" class="icon-sm"></i><span data-i18n="calDoneToast">Calibrated! Lift when ready</span></div>
+            <div class="recorded-toast hidden" id="recordedToast"><i data-lucide="check-circle-2" class="icon-sm"></i><span data-i18n="recordedToast">Peak Recorded! Lower slowly</span></div>
+          </div>
+
+          <aside class="telemetry-col">
+            <!-- Top Right: Compact Angle Gauge + 2 Reps -->
+            <div class="card metric-card">
+              <div class="gauge-header">
+                <span class="eyebrow" id="liveExLabel">ABDUCTION · 2 REPS</span>
+                <span class="delta-badge hidden" id="liveDeltaBadge">+0°</span>
+              </div>
+
+              <div class="gauge-svg-wrap">
+                <svg viewBox="0 0 200 108" class="gauge-svg">
+                  <path d="M 20 98 A 80 80 0 0 1 180 98" class="gauge-track" />
+                  <path d="M 20 98 A 80 80 0 0 1 180 98" class="gauge-fill" id="gaugeArc" />
+                  <line x1="100" y1="98" x2="100" y2="20" class="gauge-prev-tick hidden" id="gaugePrevTick" />
+                </svg>
+                <div class="gauge-readout">
+                  <span class="gauge-deg" id="liveAngle">--°</span>
+                  <span class="gauge-sub" id="livePrevMeta">Hold at max to record</span>
+                </div>
+              </div>
+
+              <div class="metric-divider"></div>
+              <div class="rep-slots" id="repSlots"></div>
+            </div>
+
+            <!-- Middle-to-Bottom Right: Classic Willy Stage (Synced Speech Bubble ABOVE + Full Tall Willy BELOW) -->
+            <div class="card willy-studio-panel" id="cueCard">
+              <div class="willy-speech-top">
+                <div class="willy-tag" id="willySpeakBadge"><i data-lucide="message-circle" class="icon-xxs"></i> <span>Willy Coach</span></div>
+                <div class="cue-title" id="cueTitle">Preparing camera…</div>
+                <div class="cue-sub" id="cueSub">Hold steady to calibrate.</div>
+              </div>
+              <div class="willy-full-stage">
+                <img class="willy-sprite willy-studio-tall" data-willy-img src="/api/willy.png" alt="Willy Coach" />
+              </div>
+            </div>
+
+            <!-- Bottom Controls Row -->
+            <div class="studio-controls">
+              <button class="btn-outline with-icon-center" id="btnPause"><i data-lucide="pause" class="icon-xs"></i><span id="pauseText">Pause</span></button>
+              <button class="btn-outline with-icon-center" id="btnRecal"><i data-lucide="rotate-ccw" class="icon-xs"></i><span data-i18n="recalBtn">Recalibrate</span></button>
+              <button class="btn-outline with-icon-center" id="btnSkipEx"><i data-lucide="skip-forward" class="icon-xs"></i><span data-i18n="nextBtn">Skip</span></button>
+              <button class="btn-pain-soft with-icon-center" id="btnHurt"><i data-lucide="alert-triangle" class="icon-xs"></i><span data-i18n="hurtBtn">Feel Pain</span></button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 5. SUMMARY & PROGRESSION -->
+      <section class="view hidden fade-in" id="viewSummary">
+        <div class="summary-wrap">
+          <div class="summary-header">
+            <div class="summary-hero-left">
+              <img class="willy-sprite willy-sm" data-willy-img src="/api/willy.png" alt="Willy" />
+              <div class="summary-speech-card">
+                <div class="eyebrow" data-i18n="summaryEyebrow">ASSESSMENT COMPLETE</div>
+                <h2 id="summaryTitle">Great session! Your mobility summary</h2>
+                <p class="subtitle" id="summaryMetaLine"></p>
+              </div>
+            </div>
+            <div class="summary-header-actions">
+              <button class="btn-outline with-icon" id="btnSummaryRedoEx1"><i data-lucide="rotate-ccw" class="icon-xs"></i><span data-i18n="redoEx1Btn">Redo Ex 1</span></button>
+              <button class="btn-outline with-icon" id="btnExportPdf"><i data-lucide="file-down" class="icon-xs"></i><span data-i18n="exportPdfBtn">Export PDF Report</span></button>
+              <button class="btn-primary with-icon" id="btnNewAssessment"><i data-lucide="refresh-cw" class="icon-xs"></i><span data-i18n="newSessionBtn">New Assessment</span></button>
+            </div>
+          </div>
+          <div class="export-toast hidden" id="exportToast"></div>
+
+          <div class="summary-cards-grid" id="summaryCardsGrid"></div>
+
+          <div class="card chart-card">
+            <div class="chart-head">
+              <div>
+                <h3 data-i18n="chartTitle">Session-by-Session Progress Chart</h3>
+                <p class="subtitle" data-i18n="chartSub">Peak angle recorded over time</p>
+              </div>
+              <div class="chart-legend">
+                <span><i class="dot-teal"></i> <span data-i18n="ex1Name">Abduction</span></span>
+                <span><i class="dot-indigo"></i> <span data-i18n="ex2Name">Flexion</span></span>
+              </div>
+            </div>
+            <div id="progressChartContainer" class="svg-chart-wrap">
+              <canvas id="progressChartCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

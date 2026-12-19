@@ -58,7 +58,10 @@ class VideoCaptureManager:
                 indices_to_try.append(fallback)
 
         for idx in indices_to_try:
-            cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY)
+            # Built-in cam 0 opens quickly via DSHOW on Windows; external/virtual cams (e.g. DroidCam)
+            # need CAP_ANY so OpenCV selects MSMF/supported backend cleanly in one attempt.
+            backend = cv2.CAP_DSHOW if (sys.platform == "win32" and idx == 0) else cv2.CAP_ANY
+            cap = cv2.VideoCapture(idx, backend)
             if cap.isOpened():
                 cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.requested_width)
                 cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.requested_height)

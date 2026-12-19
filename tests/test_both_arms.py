@@ -214,6 +214,8 @@ def test_the_express_tour_has_no_arm_question_for_both_arms(tmp_path):
             seen.append(h.line)
         if h.line == "S2.06":
             h.press("understand")
+        elif h.line == "S3.11":
+            h.press("sex_male")
         elif h.line in ("S4.04", "S4.11", "S4.10"):
             assert h.director.overlay.progress == (2, 3)
             h.press("next")

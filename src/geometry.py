@@ -291,6 +291,65 @@ def are_landmarks_visible(landmarks: Sequence[Union[Point2D, Point3D]], min_visi
     )
 
 
+SIDE_BODY = {
+    "left": (
+        PoseLandmarkIndex.LEFT_SHOULDER,
+        PoseLandmarkIndex.LEFT_HIP,
+        PoseLandmarkIndex.LEFT_ELBOW,
+        PoseLandmarkIndex.LEFT_WRIST,
+        PoseLandmarkIndex.LEFT_EAR,
+    ),
+    "right": (
+        PoseLandmarkIndex.RIGHT_SHOULDER,
+        PoseLandmarkIndex.RIGHT_HIP,
+        PoseLandmarkIndex.RIGHT_ELBOW,
+        PoseLandmarkIndex.RIGHT_WRIST,
+        PoseLandmarkIndex.RIGHT_EAR,
+    ),
+}
+
+
+def side_trunk_length(
+    pts: Sequence[Point2D],
+    arm: str,
+    min_visibility: float = 0.5,
+    raw_landmarks: Optional[Sequence[Point2D]] = None,
+) -> Tuple[Optional[float], bool]:
+    """Return (trunk_length, has_visible_hip) for a side-on view in measurement space.
+
+    When hips sit below the desk or outside the frame, estimates anatomical trunk length from
+    head-to-shoulder distance (or upper-arm length when head is clipped) so seated upper-body
+    flexion works without requiring visible hips.
+    """
+    if not pts or len(pts) < 33 or arm not in SIDE_BODY:
+        return None, False
+    sh, hip, el, _, ear = SIDE_BODY[arm]
+
+    def visible(indices: Tuple[int, ...]) -> bool:
+        if not are_landmarks_visible([pts[i] for i in indices], min_visibility):
+            return False
+        if raw_landmarks is not None:
+            return all(0.0 <= raw_landmarks[i].x <= 1.0 and 0.0 <= raw_landmarks[i].y <= 1.0 for i in indices)
+        return True
+
+    if not visible((sh,)):
+        return None, False
+    if visible((hip,)):
+        trunk = calculate_distance_2d(pts[sh], pts[hip])
+        if trunk > 0.1:
+            return trunk, True
+    for head in (ear, PoseLandmarkIndex.NOSE):
+        if visible((head,)):
+            head_dist = calculate_distance_2d(pts[sh], pts[head])
+            if head_dist > 0.04:
+                return max(0.25, min(0.85, head_dist * 3.0)), False
+    if visible((el,)):
+        arm_len = calculate_distance_2d(pts[sh], pts[el])
+        if arm_len > 0.05:
+            return max(0.25, min(0.85, arm_len * 1.875)), False
+    return None, False
+
+
 def calculate_anterior_drift_angle(
     active_shoulder: Point3D,
     other_shoulder: Point3D,
