@@ -56,3 +56,39 @@ def test_a_stranger_alone_never_counts_movements():
         reps += processor.process(landmarks, world, 640, 480, t).new_evaluation is not None
         t += 1 / 30
     assert reps == 0
+
+
+# ------------------------------------------------------------------ side-on: the far shoulder hides
+
+
+def test_side_on_the_lock_follows_a_patient_whose_far_shoulder_is_hidden():
+    from src.synthetic_pose import side_body
+    flag = {"side": True}
+    lock = PersonLock(side_on=lambda: flag["side"])
+    for angle in (0., 20., 45., 70., 90., 45., 0.):  # raising the arm forward, the far shoulder at 30%
+        assert lock.choose([side_body(angle, far_visibility=.3)]) == 0
+    # The old two-shoulder rule could not: it needs both shoulders clear.
+    assert PersonLock().choose([side_body(0., far_visibility=.3)]) is None
+    # Someone else far away is still refused, and back front-on the lock measures shoulders again.
+    far = side_body(0., far_visibility=.3, center=1.3)
+    assert lock.choose([far]) is None
+    flag["side"] = False
+    assert lock.choose([body(0, center=.5)]) == 0
+
+
+def test_side_on_calibration_completes_through_the_lock_when_the_far_shoulder_hides():
+    from src.exercises import get_exercise
+    from src.synthetic_pose import side_body
+    config = ExerciseConfig.from_yaml()
+    config = replace(config, calibration=replace(config.calibration, duration_sec=.6), filtering=replace(config.filtering, ema_alpha=1))
+    processor = SessionProcessor(config, "right", exercise=get_exercise("flexion"))
+    lock = PersonLock(side_on=lambda: processor.side_view)
+    t, calibrated = 0., False
+    for _ in range(60):
+        pose = side_body(0., far_visibility=.3)
+        chosen = lock.choose([pose])
+        if chosen is not None:  # as the app: no detection, no analysis
+            processor.process(pose[0], pose[1], 640, 480, t)
+        calibrated = calibrated or processor.calibrator.calibrated_data.is_calibrated
+        t += 1 / 30
+    assert calibrated

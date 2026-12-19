@@ -574,7 +574,7 @@ class App:
         self.pain_rest_until = None  # the minute of rest after "J'ai mal"
         self.gesture = HandRaise()   # free hand above the head: pause/resume, Next/OK
         self.hands_free = False      # the current pause was made from a distance: watch for "resume"
-        self.person_lock = PersonLock()
+        self.person_lock = PersonLock(side_on=lambda: getattr(self.processor, "side_view", False))
         self.camera_lost_since = None
         self.log = None    # the session being recorded (src.session_store.SessionLog)
         self.last_record = None
@@ -751,8 +751,16 @@ class App:
             except Exception:
                 app_log.logger().exception("Fermeture incomplète")
         session = self.processor.rules_engine.session
-        print(f"Seance : {session.total_repetitions} tentatives terminees, {session.correct_repetitions} conformes, "
-              f"{session.total_repetitions - session.assessed_repetitions} indeterminees.")
+        if session.total_repetitions == 0 and isinstance(self.last_record, dict) and isinstance(self.last_record.get("totals"), dict):
+            totals = self.last_record["totals"]
+            total = int(totals.get("reps", 0) or 0)
+            correct = int(totals.get("correct", 0) or 0)
+            unknown = int(totals.get("unknown", 0) or 0)
+        else:
+            total = session.total_repetitions
+            correct = session.correct_repetitions
+            unknown = session.total_repetitions - session.assessed_repetitions
+        print(f"Seance : {total} tentatives terminees, {correct} conformes, {unknown} indeterminees.")
         return 0
 
     # ----------------------------------------------------------------- something went wrong
@@ -1435,6 +1443,8 @@ class App:
         if action == "hurt_rest" and check.can_continue:
             self.session_plan = self.plan.gentle()
             self.processor.set_plan(self.session_plan)
+            if self.sets is not None:
+                self.sets.make_gentle(self.plan)
             if self.log is not None:
                 self.log.gentle = True
             self.pain_rest_until = time.monotonic() + 60.

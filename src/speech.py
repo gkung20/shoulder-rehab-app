@@ -25,6 +25,7 @@ EDGE_VOICES = {
     "fr": "fr-FR-EloiseNeural",
     "en": "en-US-AnaNeural",
 }
+SPEECH_BACKENDS = ("auto", "edge", "piper", "system")
 EDGE_SAMPLE_RATE = 24000
 EDGE_BASE_RATE = 130
 EDGE_NORMAL_RATE_BOOST = 8
@@ -36,6 +37,9 @@ WILLY_BASE_VOICE = "fr_FR-tom-medium"
 # non-commercial: check it before distributing the app).
 WILLY_ENGLISH_VOICE = "en_US-ryan-medium"
 WILLY_PITCH = 1.45
+# Recorded lines (WAV files made once with a studio voice, played as they are): the clips for
+# a language and the manifest that says which sentence each one says. See docs/licences.md.
+RECORDED_DIRECTORY = Path(__file__).resolve().parents[1] / "assets" / "willy" / "voices"
 # Piper language codes accepted for each app language.
 PIPER_LANGUAGES = {"fr": ("fr_FR",), "en": ("en_US", "en_GB")}
 VIBRATO_HZ = 6.0
@@ -573,8 +577,39 @@ class EdgeNeuralSpeech:
 
 
 def create_speech_backend(backend="auto", voice=WILLY_BASE_VOICE, length_scale=1.30, volume=.85, speech_rate=130,
-                          willy_pitch=1.0, language="fr", edge_voice=None):
-    if backend not in ("auto", "edge", "piper", "system"):
+                          willy_pitch=1.0, language="fr", edge_voice=None, recorded=False,
+                          normal_length_scale=None):
+    """Willy's voice for a language.
+
+    The synthetic voice comes from `backend`: "edge" (the default of config/exercise_config.yaml) is
+    the online Edge neural voice, which falls back by itself to the local voices; "auto" is Piper,
+    then Windows; "piper" and "system" force one of them.
+
+    `recorded=True` (opt-in: `audio.recorded_voice`) puts Marwane's recorded clips in front of that
+    synthetic voice: a sentence with a clip of exactly its words plays the clip, any other sentence
+    uses the synthetic voice. The clips exist in English only, so a French voice is never wrapped.
+    They are an adult male voice: next to the kid-pitched Edge voice, Willy would change voice from
+    one line to the next, which is why they are not the default. `normal_length_scale` is the
+    configured pace when `length_scale` is already the slower one (a recording cannot be slowed).
+    """
+    if backend not in SPEECH_BACKENDS:
+        raise ValueError("Audio backend must be auto, edge, piper or system")
+    clips = recorded_clips(language) if recorded else {}
+    if not clips:
+        return _synthetic_backend(backend, voice, length_scale, volume, speech_rate, willy_pitch, language, edge_voice)
+    try:
+        synthetic = _synthetic_backend(backend, voice, length_scale, volume, speech_rate, willy_pitch, language,
+                                       edge_voice)
+    except Exception as error:  # the clips still speak; sentences without a clip stay silent
+        print(f"[VOIX] Voix de secours indisponible ({error}) ; seuls les enregistrements parlent.")
+        synthetic = None
+    normal = normal_length_scale or length_scale
+    return RecordedSpeech(clips, synthetic, volume, normal, slow=length_scale > normal * 1.05)
+
+
+def _synthetic_backend(backend, voice, length_scale, volume, speech_rate, willy_pitch, language, edge_voice=None):
+    """The synthetic voice alone: Edge neural (with its own local fallback), Piper or Windows."""
+    if backend not in SPEECH_BACKENDS:
         raise ValueError("Audio backend must be auto, edge, piper or system")
     if backend == "edge":
         try:
@@ -633,3 +668,91 @@ def _english_backend(backend, voice, length_scale, volume, speech_rate, willy_pi
         except Exception as error:
             raise RuntimeError(f"Piper: {neural_error}. Windows: {error}") from error
     return WindowsEnglishSpeech(speech_rate, volume, willy_pitch)
+
+
+def _clip_key(text):
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+def recorded_clips(language, directory=None):
+    """{sentence: WAV path} of the recorded lines of a language; empty when there are none."""
+    folder = Path(directory or RECORDED_DIRECTORY) / language
+    try:
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["clips"]
+    except (OSError, ValueError, KeyError):
+        return {}
+    clips = {}
+    for clip_id, sentence in manifest.items():
+        path = folder / f"{clip_id}.wav"
+        if path.is_file():
+            clips.setdefault(_clip_key(sentence), path)
+    return clips
+
+
+class RecordedSpeech:
+    """Plays the recorded clip of a sentence when there is one; any other sentence goes to the
+    synthetic voice. Slow speech (accessibility) and a missing voice use the synthetic one only
+    when the clip cannot do the job: a recording cannot be slowed, so slow mode skips the clips.
+
+    It keeps the contract src.audio_feedback.AudioCoach relies on: set_speed, say(text, cancel,
+    on_start) with the loudness envelope for the lip sync, close, and prefetch for the lines the
+    synthetic voice will have to say (Edge's cache warm-up)."""
+
+    def __init__(self, clips, synthetic, volume=.85, length_scale=1.30, label="enregistrements", slow=False):
+        self.clips, self.synthetic, self.volume = clips, synthetic, volume
+        self._normal_scale, self._slow = length_scale, bool(slow)
+        synthetic_label = getattr(synthetic, "label", None) if synthetic is not None else None
+        self.label = f"{label} + {synthetic_label}" if synthetic_label else label
+
+    def set_speed(self, length_scale=None, speech_rate=130):
+        self._slow = length_scale is not None and length_scale > self._normal_scale * 1.05
+        if self.synthetic is not None and hasattr(self.synthetic, "set_speed"):
+            self.synthetic.set_speed(length_scale, speech_rate)
+
+    def prefetch(self, texts, busy_check=None):
+        """Warm the synthetic voice's cache, only for the sentences no clip will say."""
+        prefetch = getattr(self.synthetic, "prefetch", None)
+        if not callable(prefetch):
+            return
+        unrecorded = [text for text in texts if text and (self._slow or _clip_key(text) not in self.clips)]
+        if not unrecorded:
+            return
+        if busy_check is None:
+            prefetch(unrecorded)
+        else:
+            prefetch(unrecorded, busy_check=busy_check)
+
+    def say(self, text, cancel, on_start=None):
+        path = None if self._slow else self.clips.get(_clip_key(text))
+        if path is None:
+            if self.synthetic is None:
+                return
+            if on_start is not None:
+                self.synthetic.say(text, cancel, on_start=on_start)
+            else:
+                self.synthetic.say(text, cancel)
+            return
+        if cancel.is_set():
+            return
+        data = _scaled_wav(path.read_bytes(), self.volume)
+        if on_start is not None:
+            on_start(wav_loudness(data))
+        play_wav(data, cancel)
+
+    def close(self):
+        if self.synthetic is not None and hasattr(self.synthetic, "close"):
+            self.synthetic.close()
+
+
+def _scaled_wav(data, volume):
+    """A WAV (16 bits) at the app's volume; the recordings are normalised near full scale."""
+    if volume >= .999:
+        return data
+    with wave.open(io.BytesIO(data), "rb") as source:
+        params, frames = source.getparams(), source.readframes(source.getnframes())
+    samples = np.frombuffer(frames, dtype=np.int16).astype(np.float32) * float(volume)
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav:
+        wav.setparams(params)
+        wav.writeframes(np.clip(np.round(samples), -32768, 32767).astype(np.int16).tobytes())
+    return buffer.getvalue()

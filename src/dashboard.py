@@ -479,6 +479,18 @@ def _draw_angle_gauge(p,analysis,processor,mode,guidance_bottom):
 IN_STAGE_BUTTONS=("silhouette","silhouette_sex","replay_tour")
 
 
+def _draw_diagnostic(video,text):
+    """Side-on: what the camera sees of the shoulder, hip and elbow (details view), after any mirroring."""
+    if not text:
+        return
+    scale=max(.5,video.shape[0]/900.)
+    thickness=max(1,int(round(scale*2)))
+    (_,text_h),_=cv2.getTextSize(text,cv2.FONT_HERSHEY_SIMPLEX,scale,thickness)
+    y=video.shape[0]-int(text_h*1.2)
+    cv2.putText(video,text,(14,y),cv2.FONT_HERSHEY_SIMPLEX,scale,(0,0,0),thickness+2,cv2.LINE_AA)
+    cv2.putText(video,text,(14,y),cv2.FONT_HERSHEY_SIMPLEX,scale,(255,255,255),thickness,cv2.LINE_AA)
+
+
 @lru_cache(maxsize=16)
 def _chrome(width,height,lang,mode,arm,audio_enabled,details,help_visible,silhouette,results,show_controls,
             full_camera=False,access=None):
@@ -576,11 +588,16 @@ def render_dashboard(camera_frame,analysis,processor,fps=0,mirror=True,audio_ena
     p=_Painter(canvas,viewport,lang)
     p.text((32,108),"CAMÉRA",11,MUTED)
 
-    video=camera_frame.copy()
     if details and analysis.landmarks:
+        video=camera_frame.copy()
         draw_skeleton(video,analysis.landmarks,processor.arm,None)
-    if mirror:
-        video=cv2.flip(video,1)
+        if mirror:
+            video=cv2.flip(video,1)
+        _draw_diagnostic(video,getattr(analysis,"diagnostic",""))
+    elif mirror:
+        video=cv2.flip(camera_frame,1)
+    else:
+        video=camera_frame.copy() if silhouette and not help_visible else camera_frame
     guide_text=None
     if silhouette and not help_visible:
         guide_text=silhouette_frame(video,analysis,mode,processor,mirror,_SILHOUETTE,lang=lang)
@@ -715,6 +732,13 @@ ON_PANEL=(255,255,255)
 ON_PANEL_MUTED=(208,212,216)
 
 
+@lru_cache(maxsize=32)
+def _shade_layer(width,height,radius,alpha_byte):
+    mask=Image.new("L",(width,height),0)
+    ImageDraw.Draw(mask).rounded_rectangle((0,0,width-1,height-1),radius=radius,fill=alpha_byte)
+    return Image.new("RGB",(width,height),PANEL),mask
+
+
 def _shade(canvas,p,rect,alpha=.76,radius=16):
     """A dark translucent panel over the camera image: its text reads on any picture
     (white on it stays above 7:1 even over a white wall)."""
@@ -724,10 +748,8 @@ def _shade(canvas,p,rect,alpha=.76,radius=16):
         return
     if p.access.high_contrast:
         alpha=max(alpha,.88)
-    mask=Image.new("L",(x2-x1,y2-y1),0)
-    ImageDraw.Draw(mask).rounded_rectangle((0,0,x2-x1-1,y2-y1-1),radius=max(1,round(radius*p.scale)),
-                                           fill=round(255*alpha))
-    canvas.paste(Image.new("RGB",mask.size,PANEL),(x1,y1),mask)
+    fill,mask=_shade_layer(x2-x1,y2-y1,max(1,round(radius*p.scale)),round(255*alpha))
+    canvas.paste(fill,(x1,y1),mask)
 
 
 def full_video_rect(canvas_size,frame_shape):
@@ -763,11 +785,16 @@ def _render_full_camera(camera_frame,analysis,processor,output_size,*,mirror,mod
     canvas=Image.new("RGB",(width,height),FULL_BG)
     p=_Painter(canvas,viewport,lang)
 
-    video=camera_frame.copy()
     if details and analysis.landmarks:
+        video=camera_frame.copy()
         draw_skeleton(video,analysis.landmarks,processor.arm,None)
-    if mirror:
-        video=cv2.flip(video,1)
+        if mirror:
+            video=cv2.flip(video,1)
+        _draw_diagnostic(video,getattr(analysis,"diagnostic",""))
+    elif mirror:
+        video=cv2.flip(camera_frame,1)
+    else:
+        video=camera_frame.copy() if silhouette else camera_frame
     guide_text=silhouette_frame(video,analysis,mode,processor,mirror,_SILHOUETTE,lang=lang) if silhouette else None
     x1,y1,x2,y2=p.box(full_video_rect(logical,video.shape))
     vh,vw=video.shape[:2]

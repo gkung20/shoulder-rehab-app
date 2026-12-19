@@ -12,6 +12,11 @@ Updated after every phase.
   option, **arm forward (shoulder flexion) with the camera beside the patient**, as a third
   exercise. Darija (10.4) stays out.
 - Physio settings: **default PIN 0000**, changeable in settings.
+- 18 Dec 2026: Marwane approved a Phase 11 body: **`makehuman-male` (CC0 1.0) is now the default**
+  silhouette; the classic body stays selectable until its frames are deleted (B5 in licences.md).
+  His other changes of that day (gentle reps after "J'ai mal", overhead flexion clamp, caches) are in
+  their own commit. One of them was not kept: counting a peak up to `overshoot_warn_deg` (110) as
+  inside the target. `target_max_deg` is the physio's limit, so a rep above it is still reported.
 
 ## Progress
 
@@ -377,3 +382,68 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
   settings after a session.
 - After Phase 1: run `python app_live_cv.py` once and check that the home screen, the tour and a
   session behave exactly as before (the code was reorganised, nothing should look different).
+
+## Recorded English voice (18 Dec 2026)
+
+- Sections 1 to 8 of Willy's English lines are now recorded clips (`assets/willy/voices/en`, a
+  `manifest.json` that maps each clip to the sentence it says). `RecordedSpeech` (src/speech.py)
+  plays the clip when the sentence matches exactly and uses Piper for everything else, so the
+  lines with a variable (names, counts, tips) and every French line are unchanged.
+- Slow speech (accessibility) skips the clips: a recording cannot be slowed.
+- The clips come from ElevenLabs' free plan: **test files, non-commercial** (licences.md B7).
+  Sections E1 to E5 followed on 19 Dec (77 clips, voice Horatius again). On 19 Dec Marwane recorded the rest himself (folder part3): E5.20, E5.21, E6 to E9, 33 clips. **Not recorded:** E6.07, E6.14, E6.15 (no file), and the lines with a variable, whose clip says one fixed value (S3.03, S7.15, S8.06-S8.09; E6.01, E6.09, E6.10 were left out because the number said in the clip is not known). Add each clip to `manifest.json`.
+
+## Side-on view without the hip, and a diagnostic line (19 Dec 2026)
+
+- Arm forward (camera beside the patient) needed the near-side hip. A chair, a table or the bottom of the
+  picture hides it (Marwane's screen recording: standing close to a low laptop camera), and the app then
+  asked to "adjust the framing" and paused tracking. Now, when the shoulder is seen but not the hip, the
+  hip is taken straight below the shoulder: the angle is measured **from the vertical** (less precise than
+  the trunk line: the patient must stand or sit upright) and, **standing**, the **trunk lean is not measured** (the rep
+  reports "tronc" as a missing measure, status "MESURES PARTIELLES", the evaluation "INDETERMINE"). With the physio's
+  **Exercice assis** setting on, the patient is taken as upright and the rep is judged as usual. If the shoulder is hidden too,
+  nothing changes: "Show your side".
+- In the details view (key D) the camera picture shows, side-on, the confidence of the shoulder, hip and
+  elbow (`epaule 92% | hanche 41% X | coude 88%`) and says when the vertical is used.
+
+## Side-on view: the patient lock no longer loses the patient
+
+The journal from the real camera (19 Dec) showed the side-on calibration restarting and gaps of 4 to 9 s
+with no analysis at all. Cause: the person lock (Phase 5.3) needs both shoulders clearly seen and a
+stable shoulder width. Side-on, the far shoulder hides behind the near one and the width changes as the
+arm moves, so the lock refused the patient and nothing was analysed.
+Fix: while the camera is beside the patient (`processor.side_view`), the lock follows the trunk of the
+best-seen side (shoulder and hip, or the shoulder alone) and compares sizes only when both are known.
+Front-on behaviour is unchanged. Two new tests in `tests/test_person_lock.py`.
+
+## Side-on calibration that finishes
+
+The second journal (19 Dec, 15:01) showed the side-on calibration restarting every ~6 s and never ending,
+even with the patient detected at 90-100%. Two rules built for the front view were too strict side-on,
+where the hip and the elbow are inferred and jitter more:
+- one single frame with the arm above the rest limit (or the trunk past the lean limit) restarted the
+  3 s; now it takes 3 frames in a row (`SIDE_STRAY_FRAMES`);
+- the spread (trunk length, arm angle, trunk lean) was judged on every frame with a 3 degree limit; now
+  the extreme tenth of the frames at each end is ignored and the limits are 4 degrees and 8% (front-on
+  unchanged: 3 degrees and the config value).
+A real movement is still refused (a test swings the arm between 0 and 20 degrees).
+Each finished window writes its spread to the journal (logger `mouvement.calibration`): number of frames,
+trunk, angle and lean spreads with their limits; a restart for a raised arm or a lean writes its value.
+
+## Only real repetitions are counted
+
+Before, any gesture of the arm that crossed the rising threshold (32 degrees) and came back under the rest
+threshold (25) was one repetition: scratching, waving or adjusting the camera added 1 to the counter, to be
+judged "range too small" afterwards. Now a gesture must also peak at 40% of the way from the rising threshold
+to the minimum target (51 degrees with the default 32 -> 80; it follows the plan's own thresholds, so a stiff
+shoulder with a lower target still counts) and last at least 1 s in all. Anything less is ignored: not counted,
+not numbered, not judged, and Willy says nothing. `RepetitionStateMachine.ignored_gestures` counts them.
+An honest attempt that stops short of the target (for instance 60 degrees) still counts and is judged.
+The journal gets one line per counted repetition (peak, rise, hold, descent, elbow, trunk, errors) and one per
+ignored gesture (logger `mouvement.reps`).
+
+Two tests were adapted to the new rule, with the same assertions:
+- `test_short_gap_does_not_earn_hold_time_or_clean_result`: its movement lasted 0.6 s; it now lasts 1.8 s (same
+  0.3 s gap).
+- `test_the_app_runs_with_the_camera_thread`: the fake camera squeezed the video clock to 12 ms a frame, so a
+  repetition lasted a third of a patient's; the wait stays real, the clock is the 30 fps it announces.

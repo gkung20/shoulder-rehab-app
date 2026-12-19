@@ -31,7 +31,7 @@ from src.user_profile import SILHOUETTE_BODIES
 from src.willy import exercise_screen_side
 
 ASSET_DIR = Path(__file__).resolve().parents[1] / "assets" / "silhouette"
-DEFAULT_BODY = "classic"
+DEFAULT_BODY = "makehuman-male"
 
 # Body proportions, in shoulder widths (distance between the shoulder joints), measured on the frames.
 HEAD_ABOVE_SHOULDERS = .89    # top of the head, above the shoulder joints
@@ -481,7 +481,7 @@ _BODY = DEFAULT_BODY
 
 def body_dir(name):
     """Frames of a body: the classic one in assets/silhouette/, the others in a sub-folder."""
-    return ASSET_DIR if name == DEFAULT_BODY else ASSET_DIR / name
+    return ASSET_DIR if name == "classic" else ASSET_DIR / name
 
 
 def side_dir(name):

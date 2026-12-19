@@ -120,6 +120,17 @@ def test_an_arm_behind_the_body_is_not_a_flexion():
     assert frames[-1].metrics["abduction"] == pytest.approx(40, abs=.5)
 
 
+def test_overhead_flexion_slightly_behind_shoulder_is_not_clamped_to_zero():
+    processor = flexion_processor()
+    run(processor, REST)
+    # Arm raised high overhead (above shoulder, slightly behind vertical x) must keep its ~165° angle.
+    pts, world = side_body(165.)
+    sh = pts[I.RIGHT_SHOULDER]
+    pts[I.RIGHT_ELBOW] = Point2D(sh.x - .04, sh.y - .18, pts[I.RIGHT_ELBOW].visibility)
+    frames = feed(processor, [(pts, world)] * 20, start=2.)
+    assert frames[-1].metrics["abduction"] > 140.
+
+
 # ------------------------------------------------------------------ placement: side-on, the right side
 
 def test_facing_the_camera_asks_to_turn_side_on():
@@ -150,8 +161,13 @@ def test_a_hidden_side_or_elbow_is_asked_for():
     run(processor, REST)
     frames = feed(processor, [with_point(side_body(0.), I.RIGHT_ELBOW, visibility=.1)] * 3, start=2.)
     assert frames[-1].status == "EPAULES PRETES" and frames[-1].cue.code == Cue.SHOULDERS_READY_SHOW_ELBOW
+    # The hip below the picture: the arm is measured from the vertical, the lean is not measured.
+    # (Merge, Zakaria first: the lean is "not measured", like the drift side-on, not "missing", so the
+    # status stays SUIVI ACTIF instead of Marwane's MESURES PARTIELLES; see MERGE_NOTES.md.)
     frames = feed(processor, [side_body(0., shift_y=.4)] * 3, start=3.)  # hip below picture: seated fallback tracks upper body
     assert frames[-1].cue.code != Cue.SHOW_SIDE and frames[-1].metrics["abduction"] is not None
+    assert frames[-1].metrics["lean"] is None and frames[-1].angle_reference == "vertical"
+    assert "verticale utilisee" in frames[-1].diagnostic
     frames = feed(processor, [with_point(side_body(0., far_visibility=.1), I.RIGHT_SHOULDER, visibility=.1)] * 3, start=3.2)
     assert frames[-1].status == "POSITION A AJUSTER" and frames[-1].cue.code == Cue.SHOW_SIDE
 
@@ -233,6 +249,51 @@ def test_side_calibration_refuses_a_raised_arm_or_a_lean():
     frames, _ = run(processor, [0.] * 5, start=1., lean=15.)
     assert frames[-1].cue.code == Cue.CAL_STRAIGHTEN
     assert not processor.calibrator.calibrated_data.is_calibrated
+
+
+def test_side_calibration_ignores_a_lone_stray_frame():
+    """A still person's landmarks jitter side-on: one frame past the limit is not a movement."""
+    processor = flexion_processor()
+    angles = [0.] * 40
+    angles[10] = 40.      # a single flick of the elbow
+    angles[20] = 38.
+    run(processor, angles)
+    assert processor.calibrator.calibrated_data.is_calibrated  # no restart, no refusal
+
+
+def test_side_calibration_accepts_the_jitter_of_a_still_patient_and_refuses_real_movement():
+    processor = flexion_processor()
+    jitter = [3.5, 8., 12.5, 8.] * 15  # resting at 8 degrees, 3.2 degrees of landmark noise (the front-on limit is 3)
+    run(processor, jitter)
+    assert processor.calibrator.calibrated_data.is_calibrated
+    assert processor.resting_angle == pytest.approx(8., abs=1.5)
+    # The arm swinging between 0 and 20 degrees is a movement, not a rest.
+    swinging = flexion_processor()
+    run(swinging, [0., 20.] * 30)
+    assert not swinging.calibrator.calibrated_data.is_calibrated
+    assert swinging.calibrator.status_code in (Cue.CAL_MOVED, Cue.CAL_HOLD_STILL)
+
+
+def test_a_counted_repetition_and_an_ignored_gesture_are_written_in_the_journal(caplog):
+    import logging
+    processor = flexion_processor()
+    run(processor, REST)
+    with caplog.at_level(logging.INFO, logger="mouvement"):
+        run(processor, [0.] * 5 + [40.] * 10 + [0.] * 40, start=2.)   # a wave of the arm: not a repetition
+        _, evaluations = run(processor, one_rep(), start=6.)        # a real one
+    lines = [r.getMessage() for r in caplog.records if r.name == "mouvement.reps"]
+    assert len(evaluations) == 1 and processor.rules_engine.session.total_repetitions == 1
+    assert sum(line.startswith("Geste ignore") for line in lines) == 1
+    assert sum(line.startswith("Repetition 1 comptee : pic ") for line in lines) == 1
+
+
+def test_side_calibration_writes_its_spread_in_the_journal(caplog):
+    import logging
+    processor = flexion_processor()
+    with caplog.at_level(logging.INFO, logger="mouvement"):
+        run(processor, REST)
+    lines = [r.getMessage() for r in caplog.records if r.name == "mouvement.calibration"]
+    assert len(lines) == 1 and "ecart-type" in lines[0] and "images" in lines[0]
 
 
 def test_leaning_back_is_flagged_live_and_after_the_movement():
@@ -485,3 +546,59 @@ def test_flexion_preview_gives_arm_specific_shoulder_direction():
             prof = SimpleNamespace(arm=arm, silhouette_body="makehuman-male", text_scale=1.0, high_contrast=False)
             img, _ = render_preview(prog, prof, config(), output_size=(1280, 840), language=lang)
             assert img.shape == (840, 1280, 3)
+
+
+# ------------------------------------------------------------------ seated: the chair hides the hip
+
+
+def _hip_hidden(angles):
+    return [with_point(side_body(angle), I.RIGHT_HIP, visibility=.1) for angle in angles]
+
+
+def test_seated_side_on_uses_the_vertical_when_the_hip_is_hidden():
+    processor = flexion_processor(seated=True)
+    frames = feed(processor, _hip_hidden(REST + one_rep() * 2))
+    evaluations = [f.new_evaluation for f in frames if f.new_evaluation]
+    assert len(evaluations) == 2 and all(e.is_correct for e in evaluations)
+    assert evaluations[0].metrics.peak_abduction_deg == pytest.approx(95, abs=2)
+    assert "assis: verticale utilisee" in frames[-1].diagnostic
+
+
+def test_standing_side_on_with_the_hip_hidden_is_tracked_from_the_vertical_without_the_lean():
+    frames = feed(flexion_processor(), _hip_hidden(REST + one_rep() * 2))
+    evaluations = [f.new_evaluation for f in frames if f.new_evaluation]
+    assert len(evaluations) == 2 and evaluations[0].metrics.peak_abduction_deg == pytest.approx(95, abs=2)
+    assert "tronc" in evaluations[0].metrics.missing_metrics  # the lean could not be measured
+    assert "hanche 10% X" in frames[-1].diagnostic and "verticale utilisee" in frames[-1].diagnostic
+
+
+def test_nothing_is_tracked_when_the_shoulder_is_hidden_too():
+    pose = [with_point(with_point(side_body(0.), I.RIGHT_HIP, visibility=.1), I.RIGHT_SHOULDER, visibility=.1)]
+    frames = feed(flexion_processor(), pose * 5)
+    assert frames[-1].cue.code == Cue.SHOW_SIDE
+
+
+def test_the_diagnostic_lists_what_is_seen_and_is_empty_front_on():
+    frames, _ = run(flexion_processor(), [0.] * 3)
+    assert all(part in frames[-1].diagnostic for part in ("epaule", "hanche", "coude"))
+    assert "X" not in frames[-1].diagnostic
+    front = SessionProcessor(config(), "right").process(*body(0.), WIDTH, HEIGHT, 0.)
+    assert front.diagnostic == ""
+
+
+def test_the_diagnostic_is_drawn_on_the_picture_and_nothing_when_empty():
+    from src.dashboard import _draw_diagnostic
+    video = np.zeros((480, 640, 3), np.uint8)
+    _draw_diagnostic(video, "")
+    assert not video.any()
+    _draw_diagnostic(video, "epaule 90% | hanche 10% X | coude 80%")
+    assert video[-60:].any() and not video[:300].any()
+
+
+def test_the_side_on_state_is_logged_with_the_confidences(caplog):
+    import logging
+    with caplog.at_level(logging.INFO, logger="mouvement.profil"):
+        run(flexion_processor(), [0.] * 40)
+    lines = [r.getMessage() for r in caplog.records if "Vue de profil" in r.getMessage()]
+    assert lines and "epaule" in lines[0] and "hanche" in lines[0]
+    assert len(lines) < 10  # not one line per frame

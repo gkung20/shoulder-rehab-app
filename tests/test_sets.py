@@ -18,6 +18,8 @@ def test_set_tracker_counts_sets_and_rests():
     assert [sets.add_rep(40.) for _ in range(3)] == ["rep", "rep", "plan_done"] and sets.done
     assert sets.total_done == 6
     assert SetTracker.from_plan(Plan(reps_per_set=10), gentle=True).reps_per_set == 7
+    sets.make_gentle(Plan(reps_per_set=10))
+    assert sets.reps_per_set == 7
 
 
 def test_willy_rests_between_sets_and_reaches_the_goal(tmp_path):

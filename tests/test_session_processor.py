@@ -118,13 +118,14 @@ def test_short_gap_does_not_earn_hold_time_or_clean_result():
     proc = SessionProcessor(config())
     for i in range(30):
         proc.process(*body(),640,480,i/30)
+    # A movement of a patient's pace (it lasts over a second, or it is not a repetition), with a gap of 0.3 s.
     proc.process(*body(40),640,480,1.)
-    proc.process(*body(85),640,480,1.1)
-    proc.process(None,None,640,480,1.2)
     proc.process(*body(85),640,480,1.4)
+    proc.process(None,None,640,480,1.5)
+    proc.process(*body(85),640,480,1.8)
     assert proc.state_machine.hold_duration_sec == 0
-    proc.process(*body(50),640,480,1.5)
-    frame = proc.process(*body(),640,480,1.6)
+    proc.process(*body(50),640,480,2.4)
+    frame = proc.process(*body(),640,480,2.8)
     assert frame.new_evaluation.status_label == "INDETERMINE"
 
 

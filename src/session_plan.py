@@ -27,6 +27,11 @@ class SetTracker:
             reps = max(1, round(reps * .7))
         return cls(reps_per_set=reps, sets=plan.sets, rest_sec=float(plan.rest_between_sets_sec))
 
+    def make_gentle(self, plan):
+        """Switch the rest of this session to gentle volume (30% fewer reps per set)."""
+        self.reps_per_set = max(1, round(plan.reps_per_set * .7))
+        return self.reps_per_set
+
     @property
     def resting(self):
         return self.rest_until is not None

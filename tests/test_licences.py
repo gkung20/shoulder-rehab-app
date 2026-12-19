@@ -23,7 +23,8 @@ def test_every_asset_folder_in_the_repository_is_listed():
         tracked = "\n".join(str(p.relative_to(ROOT)).replace("\\", "/") for p in ROOT.rglob("*") if p.is_file())
     assets = {str(Path(path).parent).replace("\\", "/") for path in tracked.splitlines()
               if Path(path).suffix.lower() in (".png", ".jpg", ".glb", ".obj", ".ttf", ".otf", ".wav", ".mp3", ".js")}
-    assets = {folder for folder in assets if not folder.startswith(("tests", ".git"))}
+    ignored = (".env", ".venv", "venv", "env", "tests", ".git", "__pycache__", ".pytest_cache")
+    assets = {folder for folder in assets if folder.split("/", 1)[0] not in ignored}
     assert {"assets/willy", "assets/silhouette"} <= assets
     missing = [folder for folder in assets if folder not in LICENCES]
     assert not missing, missing

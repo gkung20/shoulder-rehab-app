@@ -181,7 +181,7 @@ class SettingsForm:
     high_contrast: bool = False
     slow_speech: bool = False
     subtitles: bool = False
-    silhouette_body: str = "classic"   # body of the guide silhouette (Phase 11)
+    silhouette_body: str = "makehuman-male"   # body of the guide silhouette (CC0 default, Phase 11)
 
     def __post_init__(self):
         self.original = self.original or self.plan
@@ -247,7 +247,7 @@ class SettingsForm:
         if key == "chattiness":
             return chattiness.LABELS[chattiness.level_of(self.chattiness)]
         if key == "silhouette_body":
-            return SILHOUETTE_LABELS.get(self.silhouette_body, SILHOUETTE_LABELS["classic"])
+            return SILHOUETTE_LABELS.get(self.silhouette_body, SILHOUETTE_LABELS["makehuman-male"])
         text = f"{value:g}"
         if language == "fr":
             text = text.replace(".", ",")

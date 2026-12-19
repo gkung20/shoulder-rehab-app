@@ -56,10 +56,8 @@ def test_the_app_runs_with_the_camera_thread(monkeypatch, tmp_path):
 
     class PacedCapture(FakeCapture):  # a real camera waits for each frame
         def read_frame(self):
-            time.sleep(.012)
-            ok, frame, _, fps = super().read_frame()
-            self.t += 12 - 33
-            return ok, frame, self.t, fps
+            time.sleep(.012)  # the wait is real; the frames' clock stays the 30 fps it announces, so a
+            return super().read_frame()  # repetition lasts as long as a patient's (not a third of it)
 
     window = ScriptedWindow(patient)
     app = make_app(monkeypatch, tmp_path, window, language="fr", tour_done=True)

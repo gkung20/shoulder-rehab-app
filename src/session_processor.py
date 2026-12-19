@@ -5,6 +5,7 @@ the same observed joints, phase, target and cue without influencing assessment.
 """
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
+import logging
 import math
 from typing import Optional
 from uuid import uuid4
@@ -38,6 +39,7 @@ class FrameAnalysis:
     missing_metrics: tuple = ()
     angle_reference: str = "torso"
     world_landmarks: list = field(default_factory=list)  # Fresh estimated depth, optional for rendering.
+    diagnostic: str = ""  # side-on: which points the camera sees (shown with the details view)
 
 
 def repetition_log(evaluation):
@@ -65,12 +67,20 @@ def repetition_log(evaluation):
     }
 
 
+def _degrees(value):
+    """A logged angle: rounded degrees, or "non mesure" when the measure was not taken."""
+    return "non mesure" if value is None else f"{value:.0f}"
+
+
 CALIBRATION_MARGIN_DEG = 15.  # calibration accepts a resting arm up to target min - 15 deg
 REST_MARGIN_DEG = 8.          # rest threshold = resting angle + 8 deg
 RISE_MARGIN_DEG = 7.          # rise threshold = rest threshold + 7 deg
 TARGET_GAP_DEG = 10.          # the rise threshold stays at least 10 deg below the target
 SEATED_TILT_ALLOWANCE_DEG = 5.  # seated: shoulder-line tilt allowed before it counts as leaning
 
+LOGGER = logging.getLogger("mouvement.profil")  # under "mouvement": the journal file (src.app_log) takes it
+REPS_LOGGER = logging.getLogger("mouvement.reps")
+SIDE_LOG_EVERY_SEC = 2.  # side-on: how often the state is written to the log while it stays the same
 
 # Landmarks of each arm: shoulder, hip, elbow, wrist, ear.
 SIDES = {"left": (I.LEFT_SHOULDER, I.LEFT_HIP, I.LEFT_ELBOW, I.LEFT_WRIST, I.LEFT_EAR),
@@ -123,6 +133,31 @@ def side_check(landmarks, world_landmarks, width, height, arm, min_visibility):
     if not side_ok or not nearest_camera(landmarks, world_landmarks, sh, far_sh):
         return Cue.WRONG_SIDE, side_ok, elbow_ok       # the other arm is the one the camera sees
     return None, side_ok, elbow_ok
+
+
+def side_diagnostic(landmarks, arm, min_visibility, seated, reference="torso"):
+    """One line saying what the side-on view sees: confidence of the near shoulder, hip and elbow,
+    and, when the arm is measured from the vertical (`reference` "vertical": the hip is not seen, or
+    was not seen at calibration and the vertical stays locked), that the trunk lean is not measured."""
+    sh, hip, el = SIDES[arm][:3]
+
+    def seen(index):
+        p = landmarks[index]
+        return p.visibility >= min_visibility and 0 <= p.x <= 1 and 0 <= p.y <= 1
+
+    def part(name, index):
+        p = landmarks[index]
+        inside = 0 <= p.x <= 1 and 0 <= p.y <= 1
+        return f"{name} {int(round(p.visibility * 100))}%{'' if seen(index) else ' X'}{'' if inside else ' (hors cadre)'}"
+    text = " | ".join((part("epaule", sh), part("hanche", hip), part("coude", el)))
+    if reference == "vertical":
+        if seated:
+            text += " | assis: verticale utilisee"
+        elif seen(hip):
+            text += " | verticale gardee jusqu'a la recalibration (inclinaison non mesuree)"
+        else:
+            text += " | hanche non vue : verticale utilisee (inclinaison non mesuree)"
+    return text
 
 
 def shoulder_line_tilt(left, right):
@@ -433,13 +468,17 @@ class SessionProcessor:
         mode = baseline.reference_mode if baseline.is_calibrated else ("torso" if hip_ok else ("vertical" if side_ok else "torso"))
         use_hip = hip_ok and (mode == "torso" or not baseline.is_calibrated)
         frame.angle_reference = mode
+        frame.diagnostic = side_diagnostic(landmarks, self.arm, min_v, bool(self.plan is not None and self.plan.seated),
+                                           "torso" if use_hip else mode)
         raw = frame.metrics.copy()
         if side_ok and elbow_ok and problem is None and trunk_len is not None:
             ref_hip = pts[hip] if use_hip else Point2D(pts[sh].x, pts[sh].y + trunk_len, pts[sh].visibility)
             angle = calculate_abduction_angle(pts[sh], ref_hip, pts[el])  # trunk or gravity vertical & upper arm
             nose = pts[I.NOSE]
-            if visible((I.NOSE,)) and abs(nose.x - pts[sh].x) > .02 and (pts[el].x - pts[sh].x) * (nose.x - pts[sh].x) < 0:
-                angle = 0.  # the arm goes behind the body: that is extension, not flexion
+            if (visible((I.NOSE,)) and abs(nose.x - pts[sh].x) > .02
+                    and pts[el].y > pts[sh].y
+                    and (pts[el].x - pts[sh].x) * (nose.x - pts[sh].x) < 0):
+                angle = 0.  # the arm goes behind the body below horizontal: extension, not flexion
             raw["abduction"] = angle
         if visible((sh, el, wr)) and calculate_distance_2d(pts[el], pts[wr]) > .02:
             raw["elbow"] = calculate_elbow_angle(pts[sh], pts[el], pts[wr])
@@ -451,7 +490,18 @@ class SessionProcessor:
         upper_body_ok = side_ok and elbow_ok and not use_hip
         blocked = ("EPAULES PRETES" if side_ok and problem is None and not elbow_ok else "POSITION A AJUSTER",
                    problem or (Cue.SHOULDERS_READY_SHOW_ELBOW if side_ok else Cue.SHOW_SIDE))
-        return self._count(frame, raw, baseline, raw["abduction"] is not None, blocked, mode, now, dt, width, height, upper_body_ok=upper_body_ok)
+        result = self._count(frame, raw, baseline, raw["abduction"] is not None, blocked, mode, now, dt, width, height,
+                             upper_body_ok=upper_body_ok)
+        self._log_side(result, now)
+        return result
+
+    def _log_side(self, frame, now):
+        """The side-on state in the log (confidences only, no image): when it changes, else every 2 s."""
+        state = (frame.status, getattr(frame.cue, "code", None), frame.angle_reference)
+        if state != getattr(self, "_side_logged", None) or now - getattr(self, "_side_logged_at", -1e9) >= SIDE_LOG_EVERY_SEC:
+            self._side_logged, self._side_logged_at = state, now
+            LOGGER.info("Vue de profil %.1fs : %s / %s (reference %s) | %s", now, frame.status, state[1],
+                        frame.angle_reference, frame.diagnostic)
 
     def _count(self, frame, raw, baseline, angle_ok, blocked, mode, now, dt, width, height, upper_body_ok=False):
         """Smooth the measures, then wait for calibration and rest, then count (both views).
@@ -546,4 +596,10 @@ class SessionProcessor:
             self.last_evaluation = frame.new_evaluation
             if rep.peak_abduction_deg is not None:
                 self.session_best_deg = max(self.session_best_deg, float(rep.peak_abduction_deg))
+            logged = repetition_log(frame.new_evaluation)  # None where a measure was not taken (no wrist, no hip)
+            REPS_LOGGER.info("Repetition %d comptee : pic %.0f deg, montee %.1f s, maintien %.1f s, descente %.1f s, "
+                             "coude %s, tronc %s, reference %s | %s", rep.rep_index, rep.peak_abduction_deg,
+                             rep.concentric_duration_sec, rep.hold_duration_sec, rep.eccentric_duration_sec,
+                             _degrees(logged["coude_min_deg"]), _degrees(logged["inclinaison_max_deg"]), mode,
+                             ", ".join(e.category for e in frame.new_evaluation.errors) or "conforme")
         return frame

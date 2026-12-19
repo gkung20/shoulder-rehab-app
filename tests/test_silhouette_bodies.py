@@ -14,9 +14,9 @@ SIZES = ((1280, 720), (640, 360), (960, 720), (640, 480))
 
 
 @pytest.fixture(autouse=True)
-def classic_afterwards():
+def default_body_afterwards():
     yield
-    silhouette.use_body("classic")
+    silhouette.use_body(silhouette.DEFAULT_BODY)
 
 
 def meta(name):
@@ -87,27 +87,31 @@ def test_the_new_bodies_are_framed_by_their_own_proportions(name):
         assert columns.min() > 0 and columns.max() < width - 1, (name, width, height, "both")
 
 
-def test_the_classic_body_stays_the_default_and_unknown_bodies_fall_back_to_it(tmp_path):
-    assert silhouette.current_body() == "classic" and silhouette.body_dir("classic") == silhouette.ASSET_DIR
-    assert silhouette._frames().proportions == silhouette.Proportions()
-    assert Profile.load(tmp_path / "missing.json").silhouette_body == "classic"
+def test_the_cc0_male_body_is_the_default_and_unknown_bodies_fall_back_to_it(tmp_path):
+    assert silhouette.current_body() == "makehuman-male"
+    assert silhouette.body_dir("classic") == silhouette.ASSET_DIR
+    assert silhouette.body_dir("makehuman-male") == silhouette.ASSET_DIR / "makehuman-male"
+    assert silhouette._frames().proportions != silhouette.Proportions()
+    assert Profile.load(tmp_path / "missing.json").silhouette_body == "makehuman-male"
     (tmp_path / "profile.json").write_text(json.dumps({"silhouette_body": "robot"}), encoding="utf-8")
-    assert Profile.load(tmp_path / "profile.json").silhouette_body == "classic"
-    assert silhouette.use_body("robot") == "classic"
-    assert silhouette.use_body("makehuman-male") == "makehuman-male"
-    assert silhouette._frames().dir == silhouette.ASSET_DIR / "makehuman-male"
+    assert Profile.load(tmp_path / "profile.json").silhouette_body == "makehuman-male"
+    assert silhouette.use_body("robot") == "makehuman-male"
+    assert silhouette.use_body("classic") == "classic"
+    assert silhouette._frames().dir == silhouette.ASSET_DIR
+    assert silhouette._frames().proportions == silhouette.Proportions()
 
 
 def test_the_physio_picks_the_body_on_the_screen_page(tmp_path):
     assert ("silhouette_body", "Corps de la silhouette", "") in DEVICE_FIELDS
     form = SettingsForm(Plan(), page="device")
+    assert form.silhouette_body == "makehuman-male"
     seen = []
     for _ in SILHOUETTE_BODIES:
         seen.append(form.value_text("silhouette_body", "", "fr"))
         form.step("silhouette_body", 1)
-    assert seen == [SILHOUETTE_LABELS[name] for name in SILHOUETTE_BODIES] and form.silhouette_body == "classic"
+    assert set(seen) == set(SILHOUETTE_LABELS.values()) and form.silhouette_body == "makehuman-male"
     form.step("silhouette_body", -1)
-    assert form.silhouette_body == SILHOUETTE_BODIES[-1]
+    assert form.silhouette_body == "makehuman-female"
     profile = Profile.load(tmp_path / "profile.json")
     profile.silhouette_body = "makehuman-female"
     profile.save()
@@ -119,13 +123,13 @@ def test_saving_the_setting_switches_the_body_on_screen(monkeypatch, tmp_path):
     app = make_app(monkeypatch, tmp_path, ScriptedWindow(), language="fr", tour_done=True)
     app.start()
     try:
-        assert silhouette.current_body() == "classic"
+        assert silhouette.current_body() == "makehuman-male"
         app.open_modal("settings")
         app.screens["settings"].on_action(app, "page:device")
         app.screens["settings"].on_action(app, "set:+:silhouette_body")
         app.screens["settings"].on_action(app, "settings_save")
-        assert app.profile.silhouette_body == "makehuman-female" == silhouette.current_body()
-        assert Profile.load(app.profile._path).silhouette_body == "makehuman-female"
+        assert app.profile.silhouette_body == "classic" == silhouette.current_body()
+        assert Profile.load(app.profile._path).silhouette_body == "classic"
     finally:
         app.close()
 
