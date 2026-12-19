@@ -23,7 +23,9 @@ def _fake_wav(samples=480):
 
 def test_config_accepts_edge_backend_and_voices():
     config = ExerciseConfig.from_yaml()
-    assert config.audio.backend == "edge"
+    # Merge: Edge is opt-in (the default voice works offline and sends no text out); it stays valid.
+    assert config.audio.backend == "auto"
+    assert replace(config, audio=replace(config.audio, backend="edge")).audio.backend == "edge"
     assert config.audio.edge_voice == "fr-FR-EloiseNeural"
     assert config.audio.edge_voice_en == "en-US-AnaNeural"
     with pytest.raises(ValueError):

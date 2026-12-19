@@ -98,6 +98,7 @@ class AudioConfig:
     warning_persistence_sec: float = 1.5
     announce_every_reps: int = 5
     willy_pitch: float = 1.45  # Willy's cartoon voice (the approved "Cartoon buddy"); 1 = natural voice
+    recorded_clips: bool = True  # the recorded English lines (assets/willy/voices/en) with Piper/Windows
 
 
 @dataclass
@@ -158,7 +159,8 @@ class ExerciseConfig:
                 or not 80 <= audio.speech_rate <= 250 or audio.min_interval_sec < 0 or audio.repeat_cooldown_sec < 0
                 or audio.warning_persistence_sec < 0 or not isinstance(audio.announce_every_reps, int)
                 or isinstance(audio.announce_every_reps, bool) or audio.announce_every_reps < 1
-                or not math.isfinite(audio.willy_pitch) or not 1 <= audio.willy_pitch <= 1.6):
+                or not math.isfinite(audio.willy_pitch) or not 1 <= audio.willy_pitch <= 1.6
+                or not isinstance(audio.recorded_clips, bool)):
             raise ValueError("Invalid French audio settings")
         safety = self.safety
         if not (0 < safety.fatigue_drop_deg <= 90 and 1 <= safety.fatigue_window_reps <= 10

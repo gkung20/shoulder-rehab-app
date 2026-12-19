@@ -690,14 +690,11 @@ E2.08:
 E3.01:
   moment: Setup, once per session
   anim: calm
-  en: "Calibrating now. Keep your arm relaxed down and stay still until it starts."
-  fr: "Calibrage en cours. Gardez le bras baissé et restez immobile jusqu'au démarrage."
+  en: "Get comfortable. Keep your arm at rest."
+  fr: "Installez-vous confortablement. Gardez le bras au repos."
   both:  # exercises with both arms (Phase 10.1)
-    en: "Calibrating now. Keep both arms down and stay still until it starts."
-    fr: "Calibrage en cours. Gardez les deux bras baissés et restez immobile au départ."
-  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
-    en: "Calibrating sideways. Keep your arm relaxed down and stay still until it starts."
-    fr: "Calibrage de profil. Gardez le bras baissé et restez immobile jusqu'au démarrage."
+    en: "Get comfortable. Keep your arms at rest."
+    fr: "Installez-vous confortablement. Gardez les bras au repos."
 E3.02:
   moment: Both shoulders needed
   anim: point
@@ -822,26 +819,26 @@ E4.01:
 E4.02:
   moment: Rising
   anim: mirror
-  en: "Keep raising slowly toward the target slice, without forcing."
-  fr: "Montez doucement vers la zone cible, sans forcer."
+  en: "Raise your arm gently, without forcing."
+  fr: "Montez le bras doucement, sans forcer."
   both:  # exercises with both arms (Phase 10.1)
-    en: "Keep raising both arms slowly toward the target slices."
-    fr: "Montez doucement les deux bras vers les zones cibles."
+    en: "Raise your arms gently, without forcing."
+    fr: "Montez les bras doucement, sans forcer."
 E4.03:
   moment: Almost in the zone
   anim: mirror
-  en: "Almost there! Lift a little higher into the colored slice."
-  fr: "Presque ! Montez encore un peu dans la zone colorée."
+  en: "Almost there. Reach your target zone."
+  fr: "Vous y êtes presque. Rejoignez votre zone cible."
 E4.04:
   moment: In the zone
   anim: mirror
-  en: "You reached the slice! Hold steady here for a moment."
-  fr: "Vous êtes dans la zone ! Maintenez un petit instant."
+  en: "Hold this position for a moment."
+  fr: "Gardez cette position un petit instant."
 E4.05:
   moment: Hold done
   anim: nod
-  en: "Recorded! Lower your arm slowly."
-  fr: "Enregistré ! Redescendez le bras doucement."
+  en: "Good! Now lower gently."
+  fr: "Bien ! Maintenant, redescendez doucement."
 E4.06:
   moment: Lowering
   anim: calm
@@ -903,11 +900,8 @@ E5.03:
 E5.04:
   moment: Not fully measured
   anim: nod
-  en: "Movement {n} done, but part of your arm wasn't visible. Keep torso and elbow framed."
-  fr: "Répétition {n} incomplète. Gardez bien la tête, les épaules et le coude visibles."
-  forward:  # arm raised forward, camera beside the patient (Phase 10.1)
-    en: "Movement {n} counted, but incomplete. Keep your shoulder and elbow framed."
-    fr: "Répétition {n} incomplète. Gardez bien votre épaule et votre coude visibles."
+  en: "Movement {n} done. I couldn't check everything."
+  fr: "Répétition {n} terminée. Je n'ai pas pu tout vérifier."
 E5.05:
   moment: To correct
   anim: nod
@@ -1043,8 +1037,8 @@ E6.15:
 E6.04:
   moment: Longer inactivity during a session
   anim: idle
-  en: "Are you still there? Raise your arm when ready, or press Pause."
-  fr: "Êtes-vous toujours là ? Levez quand vous êtes prêt, ou mettez en pause."
+  en: "Still there? Take a break if you need one."
+  fr: "Toujours là ? Faites une pause si besoin."
 E6.16:
   moment: Tracking or focus lost for several seconds during a session
   anim: calm

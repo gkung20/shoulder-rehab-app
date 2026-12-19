@@ -11,6 +11,7 @@ import os
 import re
 import tempfile
 import threading
+import time
 import wave
 
 import numpy as np
@@ -29,6 +30,7 @@ EDGE_SAMPLE_RATE = 24000
 EDGE_BASE_RATE = 130
 EDGE_NORMAL_RATE_BOOST = 8
 EDGE_DISK_CACHE_LIMIT = 500
+EDGE_RETRY_SEC = 120.  # after a network failure, lines not in the cache use the local voice at once
 # Willy's voice is the "Cartoon buddy" the user picked: a male voice (the sample used Piper's
 # Ryan; Tom is its French counterpart), pitch and timbre raised 1.45x, with a light 6 Hz vibrato.
 WILLY_BASE_VOICE = "fr_FR-tom-medium"
@@ -348,6 +350,10 @@ def _decode_mp3_to_wav(mp3_bytes, volume=1.0, sample_rate=EDGE_SAMPLE_RATE):
     return buffer.getvalue()
 
 
+class EdgeOffline(ConnectionError):
+    """The network failed recently and the line is not in the cache."""
+
+
 class EdgeNeuralSpeech:
     """HD conversational neural TTS via edge-tts with memory/disk cache and offline local fallback."""
 
@@ -381,6 +387,7 @@ class EdgeNeuralSpeech:
         self._prefetch_thread = None
         self._fallback = None
         self._warned = False
+        self._offline_until = float("-inf")
 
     def set_speed(self, length_scale=None, speech_rate=EDGE_BASE_RATE):
         """Adjust pace for accessibility slower speech and invalidate the in-memory cache."""
@@ -462,8 +469,9 @@ class EdgeNeuralSpeech:
 
         return asyncio.run(_run())
 
-    def synthesize(self, text, cancel=None):
-        """Return 16-bit mono WAV bytes for `text`, using memory/disk cache before network synthesis."""
+    def synthesize(self, text, cancel=None, offline=False):
+        """Return 16-bit mono WAV bytes for `text`, using memory/disk cache before network synthesis
+        (`offline`: the cache only, EdgeOffline when the line is not in it)."""
         spoken_text = spoken(text, self.language, include_words=False)
         if not spoken_text:
             return b""
@@ -477,6 +485,8 @@ class EdgeNeuralSpeech:
                 if disk is not None:
                     self._remember(key, disk)
                     return disk
+                if offline:
+                    raise EdgeOffline("phrase absente du cache")
                 if key not in self._inflight:
                     self._inflight[key] = True
                     break
@@ -546,17 +556,23 @@ class EdgeNeuralSpeech:
         self._prefetch_thread.start()
 
     def say(self, text, cancel, on_start=None):
-        """Play `text` in HD neural voice, falling back cleanly to local Piper/Windows if offline."""
+        """Play `text` in HD neural voice, falling back cleanly to local Piper/Windows if offline.
+        After a network failure the lines missing from the cache use the local voice at once for
+        EDGE_RETRY_SEC, instead of each waiting for the timeouts and retries (about 14 s)."""
         if cancel.is_set():
             return
         try:
-            data = self.synthesize(text, cancel=cancel)
+            data = self.synthesize(text, cancel=cancel, offline=time.monotonic() < self._offline_until)
             if not data or cancel.is_set():
                 return
             if on_start is not None:
                 on_start(wav_loudness(data))
             play_wav(data, cancel)
+        except EdgeOffline:
+            if not cancel.is_set():
+                self._get_fallback().say(text, cancel, on_start=on_start)
         except Exception as error:
+            self._offline_until = time.monotonic() + EDGE_RETRY_SEC
             if not self._warned:
                 self._warned = True
                 LOGGER.warning("Edge Neural indisponible (%s) ; repli local.", error)
@@ -578,8 +594,9 @@ class EdgeNeuralSpeech:
 def create_speech_backend(backend="auto", voice=WILLY_BASE_VOICE, length_scale=1.30, volume=.85, speech_rate=130,
                           willy_pitch=1.0, language="fr", recorded=True, edge_voice=None):
     """Willy's voice for a language: the recorded clips when there are some for it, with the
-    synthetic voice for every other sentence (and for all of them when nothing is recorded)."""
-    clips = recorded_clips(language) if recorded else {}
+    synthetic voice for every other sentence (and for all of them when nothing is recorded).
+    "edge" is one neural voice for every sentence: the clips (another voice) are never mixed in."""
+    clips = recorded_clips(language) if recorded and backend != "edge" else {}
     if not clips:
         return _synthetic_backend(backend, voice, length_scale, volume, speech_rate, willy_pitch, language, edge_voice)
     try:

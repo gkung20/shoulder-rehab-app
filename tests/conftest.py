@@ -41,3 +41,13 @@ def default_accessibility():
     accessibility.set_current(accessibility.Accessibility())
     yield
     accessibility.set_current(accessibility.Accessibility())
+
+
+@pytest.fixture(autouse=True)
+def default_silhouette_body():
+    """The default guide body unless a test picks another: the tour's sex step and the web flow
+    switch it for the whole process (merge: the side-on drawing tests ran after the tour's)."""
+    from src import silhouette
+    silhouette.use_body(silhouette.DEFAULT_BODY)
+    yield
+    silhouette.use_body(silhouette.DEFAULT_BODY)

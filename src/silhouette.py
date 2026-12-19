@@ -491,7 +491,7 @@ def side_dir(name):
 
 
 def use_body(name):
-    """Show this body from now on (physio setting); an unknown or missing body falls back to the classic one."""
+    """Show this body from now on (physio setting); an unknown or missing body falls back to DEFAULT_BODY."""
     global _BODY, _FRAMES, _SIDE_FRAMES
     if name not in SILHOUETTE_BODIES or not (body_dir(name) / "silhouette.json").is_file():
         name = DEFAULT_BODY

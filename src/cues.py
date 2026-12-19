@@ -39,7 +39,7 @@ class Cue(str, Enum):
     # Session processor, camera beside the patient (flexion, Phase 10.1)
     SIDE_ON = "side_on"                    # facing the camera: turn sideways
     WRONG_SIDE = "wrong_side"              # the other arm is nearest the camera
-    SHOW_SIDE = "show_side"                # shoulder, elbow and hip of that side not all seen
+    SHOW_SIDE = "show_side"                # shoulder or elbow of that side not seen (the hip is optional)
     # Calibrator
     CAL_REQUIRED = "cal_required"
     CAL_SHOW_SHOULDERS_REST = "cal_show_shoulders_rest"
@@ -79,7 +79,7 @@ TEXT = {
     Cue.HOLD_DONE_LOWER: "Bien ! Redescendez doucement jusqu'au repos",
     Cue.SIDE_ON: "Mettez-vous de profil devant la camera",
     Cue.WRONG_SIDE: "Faites demi-tour : le bras travaille cote camera",
-    Cue.SHOW_SIDE: "Montrez l'epaule, le coude et la hanche cote camera",
+    Cue.SHOW_SIDE: "Montrez l'epaule et le coude cote camera",
     Cue.CAL_REQUIRED: "Calibration requise : appuyez sur C",
     Cue.CAL_SHOW_SHOULDERS_REST: "Montrez les deux epaules, gardez le bras au repos",
     Cue.CAL_SHOW_SIDE_REST: "De profil, gardez le bras au repos",

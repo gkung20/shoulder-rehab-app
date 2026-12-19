@@ -41,6 +41,12 @@ from src.willy import WillyGuide, exercise_screen_side
 
 EXERCISES_ORDER = ("abduction", "flexion")
 FIXED_REPS = 2
+# The web protocol is short (FIXED_REPS movements, each held at the patient's own max): Willy speaks
+# every phase ("hold... now lower") and every movement. The shared settings keep the desktop app's
+# calmer pace for its longer sets. One voice for the whole visit: the recorded English clips cover
+# the desktop tour, not the numbers, results and new lines spoken here, so they are not mixed in.
+WEB_AUDIO = {"guidance_mode": "complete", "announce_every_reps": 1, "min_interval_sec": 5.,
+             "repeat_cooldown_sec": 15., "warning_persistence_sec": 1.2, "recorded_clips": False}
 HIGH_PAIN_THRESHOLD = 7
 
 
@@ -141,7 +147,8 @@ class RehabController:
     def _start_background_init(self) -> None:
         if self.audio is None:
             try:
-                self.audio = AudioCoach.from_config(self.config.audio, enabled=True, language=self.language)
+                self.audio = AudioCoach.from_config(replace(self.config.audio, **WEB_AUDIO), enabled=True,
+                                                    language=self.language)
             except Exception:
                 self.audio = None
         self._pose_ready_thread = threading.Thread(target=self._warmup_hardware, name="rehab-hw-init", daemon=True)

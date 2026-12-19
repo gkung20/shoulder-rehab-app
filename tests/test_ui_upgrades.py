@@ -149,7 +149,10 @@ def test_complete_voice_guidance_speaks_phases_and_resets_across_reps():
     from src.rules_engine import RepetitionEvaluation, cue_feedback
     from src.state_machine import RepetitionMetrics
 
-    cfg = ExerciseConfig.from_yaml().audio
+    from dataclasses import replace
+    from src.app_backend import WEB_AUDIO
+    # Merge: the shared settings keep the desktop app's calm pace; the web flow applies WEB_AUDIO.
+    cfg = replace(ExerciseConfig.from_yaml().audio, **WEB_AUDIO)
     assert cfg.guidance_mode == "complete"
     assert cfg.announce_every_reps == 1
 

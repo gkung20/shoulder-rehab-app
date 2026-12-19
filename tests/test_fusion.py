@@ -134,3 +134,69 @@ def test_side_calibration_without_the_hip_keeps_the_jitter_tolerance():
     moving = flexion_processor(seated=True)
     frames = feed(moving, hip_hidden([0.] * 5 + [75.] * 5))  # a real movement is still refused
     assert frames[-1].cue.code.name == "CAL_LOWER_ARM" and not moving.calibrator.calibrated_data.is_calibrated
+
+
+# ------------------------------------------------------------------ trap 4 and 12: voices and shared settings
+
+
+def test_the_shared_settings_keep_the_offline_voice_and_the_calm_desktop_pace():
+    config = ExerciseConfig.from_yaml()
+    audio = config.audio
+    assert audio.backend == "auto" and audio.recorded_clips is True
+    assert (audio.guidance_mode, audio.announce_every_reps, audio.min_interval_sec, audio.repeat_cooldown_sec,
+            audio.warning_persistence_sec) == ("essential", 5, 8., 40., 1.5)
+    assert config.filtering.min_landmark_visibility == pytest.approx(.60)
+
+
+def test_the_web_visit_speaks_every_phase_with_one_voice(monkeypatch):
+    from dataclasses import asdict, replace
+    from src import audio_feedback
+    from src.app_backend import FIXED_REPS, WEB_AUDIO
+    asked = []
+    monkeypatch.setattr(audio_feedback, "create_speech_backend", lambda *a, **kwargs: asked.append(kwargs))
+    base = ExerciseConfig.from_yaml().audio
+    web = audio_feedback.AudioCoach(enabled=False, **asdict(replace(base, **WEB_AUDIO)))
+    desktop = audio_feedback.AudioCoach(enabled=False, **asdict(base))
+    assert web.guidance_mode == "complete" and web.announce_every_reps <= FIXED_REPS
+    web._backend_for("en")
+    desktop._backend_for("en")
+    assert [kwargs["recorded"] for kwargs in asked] == [False, True]  # the clips: desktop tour only
+
+
+def test_the_order_of_voices(monkeypatch, tmp_path):
+    from src import speech
+    monkeypatch.setattr(speech, "recorded_clips", lambda language: {"Hi!": tmp_path / "A.wav"} if language == "en" else {})
+    monkeypatch.setattr(speech, "_synthetic_backend", lambda backend, *a, **kwargs: f"synthetic {backend}")
+    with_clips = speech.create_speech_backend("auto", language="en")
+    assert isinstance(with_clips, speech.RecordedSpeech) and with_clips.synthetic == "synthetic auto"
+    assert speech.create_speech_backend("auto", language="en", recorded=False) == "synthetic auto"
+    assert speech.create_speech_backend("auto", language="fr") == "synthetic auto"  # no French clips
+    assert speech.create_speech_backend("edge", language="en") == "synthetic edge"  # one voice, never mixed
+
+
+def test_edge_uses_the_local_voice_at_once_after_a_network_failure(monkeypatch, tmp_path):
+    import threading
+    from src import speech
+    fetched, said = [], []
+
+    def offline(self, text, cancel=None):
+        fetched.append(text)
+        raise OSError("no network")
+
+    class Local:
+        def say(self, text, cancel, on_start=None):
+            said.append(text)
+
+    monkeypatch.setattr(speech.EdgeNeuralSpeech, "_fetch_mp3", offline)
+    engine = speech.EdgeNeuralSpeech(language="en", cache_dir=tmp_path)
+    monkeypatch.setattr(engine, "_get_fallback", lambda: Local())
+    try:
+        for text in ("Raise your arm.", "Hold it there.", "Now lower it."):
+            engine.say(text, threading.Event())
+        assert said == ["Raise your arm.", "Hold it there.", "Now lower it."]
+        assert len(fetched) == 1  # one network try, not one per line (about 14 s each)
+        engine._offline_until = 0.  # EDGE_RETRY_SEC later: the network is tried again
+        engine.say("Well done.", threading.Event())
+        assert len(fetched) == 2 and said[-1] == "Well done."
+    finally:
+        engine.close()

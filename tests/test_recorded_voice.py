@@ -58,8 +58,10 @@ def test_the_fixed_english_lines_of_the_every_visit_sections_are_recorded():
     fixed = [line_id for line_id in script.ids("E") if "{" not in script.entries[line_id]["en"]
              and not script.entries[line_id].get("one")]
     missing = {line_id for line_id in fixed if speech._clip_key(script.text(line_id, "en")) not in CLIPS}
-    # Not recorded yet: E6.07, E6.14 and E6.15 (no file was given for them).
-    assert missing <= {"E6.07", "E6.14", "E6.15"}, sorted(missing)
+    # Not recorded yet: E6.07, E6.14 and E6.15 (no file was given for them). Merge: E3.13, E3.14
+    # and E4.06 take Zakaria's wording (hip optional, seated or standing, lower all the way to rest)
+    # and E3.15, E3.16 and E6.16 are his new lines: to record (MERGE_NOTES.md).
+    assert missing <= {"E6.07", "E6.14", "E6.15", "E3.13", "E3.14", "E4.06", "E3.15", "E3.16", "E6.16"}, sorted(missing)
     for line_id in ("E1.02", "E5.20", "E5.21", "E7.03", "E9.12"):
         assert speech._clip_key(script.text(line_id, "en")) in CLIPS, line_id
 

@@ -75,12 +75,13 @@ class AudioCoach:
                  warning_persistence_sec=1.5, announce_every_reps=5, willy_pitch=1.45,
                  voice_en="en_US-ryan-medium", language="fr",
                  edge_voice="fr-FR-EloiseNeural",
-                 edge_voice_en="en-US-AnaNeural"):
+                 edge_voice_en="en-US-AnaNeural", recorded_clips=True):
         self._lang_available = {}
         self.language = language if language in LANGUAGES else "fr"
         self.voice_en = voice_en
         self.edge_voice = edge_voice
         self.edge_voice_en = edge_voice_en
+        self.recorded_clips = recorded_clips
         self.script = shared_script()
         self.last_line = None      # Willy's latest line (src.willy_lines.Line), shown in his bubble
         self.last_line_at = float("-inf")
@@ -171,7 +172,7 @@ class AudioCoach:
         return self._backend_for(self.language)
 
     def _backend_for(self, language):
-        kwargs = {"willy_pitch": self.willy_pitch, "language": language}
+        kwargs = {"willy_pitch": self.willy_pitch, "language": language, "recorded": self.recorded_clips}
         if self.backend == "edge":
             kwargs["edge_voice"] = self.edge_voice_en if language == "en" else self.edge_voice
         return create_speech_backend(self.backend, self.voice_en if language == "en" else self.voice,

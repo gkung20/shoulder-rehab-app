@@ -13,19 +13,22 @@ pose:
   num_poses: 2                   # 2: keep following the patient when someone walks behind; 1: faster
 
 audio:
-  backend: edge                   # HD conversational neural voices (with local cache + Piper offline fallback)
-  voice: fr_FR-tom-medium         # Male French Piper voice (offline fallback)
-  voice_en: en_US-ryan-medium     # Male English Piper voice (offline fallback)
-  edge_voice: fr-FR-EloiseNeural
+  backend: auto                   # Local Piper, then a Windows voice: offline, no text leaves the PC
+                                  # edge: online HD neural voices (edge_voice*), cached, Piper when offline
+  voice: fr_FR-tom-medium         # Male French voice: the base of Willy's voice
+  voice_en: en_US-ryan-medium     # Male English voice for Willy in English (non-commercial licence)
+  edge_voice: fr-FR-EloiseNeural  # Used only with backend: edge
   edge_voice_en: en-US-AnaNeural
+  recorded_clips: true            # Recorded English lines in the desktop app (B7: student demo only)
   length_scale: 1.30              # Slower French voice; greater = slower
   volume: 0.85
   speech_rate: 130                # Used only by the Windows voice fallback
-  min_interval_sec: 5.0           # Smooth spacing between spoken cues
-  repeat_cooldown_sec: 15.0
-  guidance_mode: complete         # Speak phase instructions, framing fixes, and rep feedback
-  warning_persistence_sec: 1.2    # Ignore brief posture flickers
-  announce_every_reps: 1          # Announce every completed repetition
+  min_interval_sec: 8.0           # Applies to posture corrections too
+  repeat_cooldown_sec: 40.0
+  guidance_mode: essential        # Text guides each phase; voice only helps when useful
+  warning_persistence_sec: 1.5     # Ignore brief posture flickers
+  announce_every_reps: 5          # No announcement after every movement
+                                  # The web app's 2-movement protocol speaks more (src/app_backend.py WEB_AUDIO)
   willy_pitch: 1.45               # Willy's cartoon voice ("Cartoon buddy"); 1.0 = natural voice
 
 camera:
