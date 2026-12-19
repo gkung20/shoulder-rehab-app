@@ -174,6 +174,19 @@ def test_the_order_of_voices(monkeypatch, tmp_path):
     assert speech.create_speech_backend("edge", language="en") == "synthetic edge"  # one voice, never mixed
 
 
+def test_edges_local_fallback_never_plays_the_clips(monkeypatch, tmp_path):
+    from src import speech
+    asked = []
+    engine = speech.EdgeNeuralSpeech(language="en", cache_dir=tmp_path)
+    monkeypatch.setattr(speech, "create_speech_backend", lambda *a, **kwargs: asked.append(kwargs) or object())
+    try:
+        engine._get_fallback()
+    finally:
+        engine._fallback = None
+        engine.close()
+    assert asked[0]["recorded"] is False and asked[0]["language"] == "en"
+
+
 def test_edge_uses_the_local_voice_at_once_after_a_network_failure(monkeypatch, tmp_path):
     import threading
     from src import speech

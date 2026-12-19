@@ -519,6 +519,7 @@ class EdgeNeuralSpeech:
                 speech_rate=self.speech_rate,
                 willy_pitch=1.0,
                 language=self.language,
+                recorded=False,  # one voice: the recorded clips (another voice) are not mixed in
             )
         return self._fallback
 
