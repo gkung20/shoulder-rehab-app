@@ -18,6 +18,11 @@ from src.geometry import calculate_trajectory_smoothness
 # still counts: the minimum peak follows the plan's own thresholds (default 32 -> 80: 51 degrees).
 ATTEMPT_PEAK_SHARE = .4   # of the way from the rising threshold to the minimum target
 ATTEMPT_MIN_SEC = 1.0     # total time of the movement (rise + hold + descent)
+# Progressive range of motion (web studio): the patient's own range is the goal, so the physio's
+# target cannot size the minimum peak. An attempt must still clear the rising threshold by the
+# rest/rise hysteresis width, and last ATTEMPT_MIN_SEC of real time (the hold credit given when a
+# steady peak is detected is not time the arm spent moving).
+PROGRESSIVE_MIN_EXCURSION_DEG = 5.0
 
 LOGGER = logging.getLogger("mouvement.reps")  # under "mouvement": it reaches the journal file
 
@@ -83,6 +88,8 @@ class RepetitionStateMachine:
     @property
     def min_attempt_peak_deg(self):
         """The lowest peak of a gesture that counts as an attempt."""
+        if self.progressive_rom:
+            return self.rising_start_deg + PROGRESSIVE_MIN_EXCURSION_DEG
         return self.rising_start_deg + ATTEMPT_PEAK_SHARE * (self.target_min_deg - self.rising_start_deg)
 
     @property
@@ -96,6 +103,7 @@ class RepetitionStateMachine:
     def reset_current_rep(self):
         self.current_phase = ExercisePhase.REST
         self._durations = {p: 0.0 for p in ExercisePhase}
+        self._hold_credit = 0.0  # progressive: hold time granted at a steady peak, not lived
         self._last_timestamp = None
         self._last_angle = None
         self._current_peak_angle = 0.0
@@ -200,7 +208,9 @@ class RepetitionStateMachine:
                 angles_win = [a for _, a in self._recent_angles]
                 if span >= hold_window and (max(angles_win) - min(angles_win)) <= 5.5 and current_angle >= self._current_peak_angle - 5.5:
                     self.current_phase = ExercisePhase.HOLD
-                    self._durations[ExercisePhase.HOLD] = max(self._durations[ExercisePhase.HOLD], self.min_hold_time_sec)
+                    held = self._durations[ExercisePhase.HOLD]
+                    self._durations[ExercisePhase.HOLD] = max(held, self.min_hold_time_sec)
+                    self._hold_credit += self._durations[ExercisePhase.HOLD] - held
             elif self.current_phase == ExercisePhase.HOLD and current_angle < self._current_peak_angle - 6.0:
                 self.current_phase = ExercisePhase.LOWERING
             elif self.current_phase == ExercisePhase.LOWERING and current_angle >= self._current_peak_angle - 4.0:
@@ -215,11 +225,11 @@ class RepetitionStateMachine:
         return None
 
     def _complete(self):
-        total = sum(self._durations.values())
-        if self._current_peak_angle < self.min_attempt_peak_deg or total < ATTEMPT_MIN_SEC:
+        moved = sum(self._durations.values()) - self._hold_credit  # real time of the movement
+        if self._current_peak_angle < self.min_attempt_peak_deg or moved < ATTEMPT_MIN_SEC:
             self.ignored_gestures += 1
             LOGGER.info("Geste ignore (pas une repetition) : pic %.0f deg (minimum %.0f), duree %.1f s (minimum %.1f)",
-                        self._current_peak_angle, self.min_attempt_peak_deg, total, ATTEMPT_MIN_SEC)
+                        self._current_peak_angle, self.min_attempt_peak_deg, moved, ATTEMPT_MIN_SEC)
             self.reset_current_rep()
             return None
         self._rep_counter += 1

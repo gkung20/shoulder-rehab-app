@@ -224,3 +224,50 @@ def test_ignored_gestures_do_not_take_a_number():
     assert machine.rep_count == 1 and machine.ignored_gestures == 2
     machine.reset_all()
     assert machine.ignored_gestures == 0
+
+
+# ------------------------------------------------------------------ the same filter in progressive mode (web studio)
+
+def held_gesture(machine, peak, rise_sec, hold_sec, fall_sec, start=0., step=.05):
+    """Rest, a straight rise to `peak`, a steady hold there, a straight descent, rest."""
+    frames, t = [(0., start)], start
+    for seconds, a, b in ((rise_sec, 0., peak), (hold_sec, peak, peak), (fall_sec, peak, 0.)):
+        n = max(1, round(seconds / step))
+        for i in range(1, n + 1):
+            frames.append((a + (b - a) * i / n, t + seconds * i / n))
+        t += seconds
+    frames.append((0., t + .2))
+    done = [machine.update(angle, ts) for angle, ts in frames]
+    return [d for d in done if d]
+
+
+def stiff_thresholds(progressive):
+    # The web studio adapts rest / rise to the patient (rise = rest + 5) but keeps the physio's target.
+    return RepetitionStateMachine(rest_threshold_deg=15., rising_start_deg=20., target_min_deg=80.,
+                                  target_max_deg=100., min_hold_time_sec=.5, progressive_rom=progressive)
+
+
+def test_progressive_mode_counts_a_stiff_patients_honest_attempt_the_normal_filter_would_drop():
+    normal, progressive = stiff_thresholds(False), stiff_thresholds(True)
+    assert normal.min_attempt_peak_deg == pytest.approx(44.)   # 20 + .4 * (80 - 20)
+    assert progressive.min_attempt_peak_deg == pytest.approx(25.)  # the rise threshold + 5
+    assert gesture(normal, 30., 3.) == [] and normal.ignored_gestures == 1
+    reps = gesture(progressive, 30., 3.)
+    assert len(reps) == 1 and progressive.ignored_gestures == 0 and reps[0].peak_abduction_deg == pytest.approx(30.)
+    # With a steady hold at the patient's own peak, the attempt is counted and reaches its target.
+    reps = held_gesture(progressive, 32., 1.5, 1.5, 1.5, start=10.)
+    assert len(reps) == 1 and reps[0].target_reached and reps[0].hold_duration_sec >= .5
+
+
+def test_progressive_mode_still_ignores_waves_and_flicks():
+    machine = stiff_thresholds(True)
+    assert gesture(machine, 23., 3.) == []  # barely over the rising threshold: a wave, not an attempt
+    assert gesture(machine, 60., .6, start=10.) == []  # a flick
+    # A scratch that pauses at its top: 0.8 s of real movement. The steady top earns the 0.5 s hold
+    # credit, which would make it "last" 1.3 s: the filter must judge the real time.
+    for ts in [20.05 + .05 * k for k in range(16)]:
+        machine.update(40., ts)
+    assert machine.current_phase == ExercisePhase.HOLD and sum(machine._durations.values()) >= 1.
+    assert machine.update(0., 20.85) is None
+    assert machine.rep_count == 0 and machine.ignored_gestures == 3
+    assert len(held_gesture(machine, 40., 1., 1., 1., start=30.)) == 1
