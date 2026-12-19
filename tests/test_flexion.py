@@ -649,3 +649,17 @@ def test_a_trunk_line_too_short_to_measure_along_asks_for_the_side():
     # A hip detected almost at the shoulder: no head-based trunk estimate stands in for it.
     frames = feed(flexion_processor(), [with_point(side_body(0.), I.RIGHT_HIP, dy=-(TRUNK - .05))] * 5)
     assert frames[-1].cue.code == Cue.SHOW_SIDE and not frames[-1].metrics["abduction"]
+
+
+def test_the_extension_guard_works_from_the_vertical_too():
+    """Marwane's guard (an arm behind the body is extension only below the shoulder) also applies
+    when the hip is hidden and the arm is measured from the stand-in on the vertical."""
+    processor = flexion_processor(seated=True)
+    feed(processor, _hip_hidden(REST))
+    frames = feed(processor, _hip_hidden([-40.] * 20), start=2.)
+    assert all(f.metrics["abduction"] == 0. for f in frames)
+    pts, world = with_point(side_body(165.), I.RIGHT_HIP, visibility=.1)
+    sh = pts[I.RIGHT_SHOULDER]
+    pts[I.RIGHT_ELBOW] = Point2D(sh.x - .04, sh.y - .18, pts[I.RIGHT_ELBOW].visibility)
+    frames = feed(processor, [(pts, world)] * 20, start=4.)
+    assert frames[-1].metrics["abduction"] > 140. and frames[-1].angle_reference == "vertical"

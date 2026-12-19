@@ -244,3 +244,16 @@ def test_a_peak_above_the_physios_upper_target_is_flagged_even_below_the_live_wa
     assert result.is_correct is False and any("Elevation" in r for r in result.reasons)
     inside = RepetitionMetrics(2, "right", 99.0, True, 2.0, 1.0, 2.0, 5.0, 2.0, 0.02, 175.0)
     assert test_engine.evaluate_repetition(inside).is_correct is True
+
+
+def test_progressive_mode_records_the_peak_without_the_physios_range_on_purpose(test_engine):
+    """Merge: the upper target stays reported in the normal (desktop) mode (test above); progressive
+    range of motion (web studio, desktop --progressive) records the patient's peak instead of
+    judging it against the physio's range, above and below."""
+    progressive = RulesEngine(test_engine.config, progressive_rom=True)
+    over = RepetitionMetrics(1, "right", 120.0, True, 2.0, 1.0, 2.0, 5.0, 2.0, 0.02, 175.0)
+    under = RepetitionMetrics(2, "right", 40.0, True, 2.0, 1.0, 2.0, 5.0, 2.0, 0.02, 175.0)
+    for rep in (over, under):
+        result = progressive.evaluate_repetition(rep)
+        assert not any("Elevation" in r or "Amplitude" in r for r in result.reasons), result.reasons
+    assert test_engine.evaluate_repetition(over).is_correct is False

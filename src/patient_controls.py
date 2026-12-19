@@ -20,7 +20,7 @@ LANGUAGE_BUTTON = L.LANGUAGE_BUTTON
 
 def patient_buttons(mode="running", arm="right", audio_enabled=True, details=False, help_visible=False,
                     silhouette=False, language="fr", results=False, full_camera=False, full_view=False, width=None,
-                    silhouette_body="classic"):
+                    silhouette_body="makehuman-male"):
     """Every button of the patient screen. Labels are French; the screen translates them when drawing.
 
     `full_camera`: the patient chose the full-screen camera. `full_view`: that view is drawn now,

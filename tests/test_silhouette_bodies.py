@@ -139,3 +139,17 @@ def test_the_licence_list_records_the_new_body():
     licences = (Path(__file__).resolve().parents[1] / "docs" / "licences.md").read_text(encoding="utf-8")
     row = next(line for line in licences.splitlines() if "assets/silhouette/makehuman-" in line)
     assert "CC0" in row and "MakeHuman" in row
+
+
+def test_every_default_body_is_the_cc0_man_and_the_studio_follows_the_patients_sex():
+    """Merge: Marwane's default body (makehuman-male) everywhere; the web studio picks the body
+    from the patient's sex (Zakaria), with the same default."""
+    import inspect
+    from src import patient_controls, physio_settings, user_profile
+    from src.patient_store import PatientAccount
+    assert silhouette.DEFAULT_BODY == "makehuman-male"
+    assert user_profile.Profile().silhouette_body == silhouette.DEFAULT_BODY
+    assert physio_settings.SettingsForm.__dataclass_fields__["silhouette_body"].default == silhouette.DEFAULT_BODY
+    assert inspect.signature(patient_controls.patient_buttons).parameters["silhouette_body"].default == silhouette.DEFAULT_BODY
+    assert PatientAccount("1", "A").silhouette_body == silhouette.DEFAULT_BODY
+    assert PatientAccount("2", "B", sex="female").silhouette_body == "makehuman-female"
