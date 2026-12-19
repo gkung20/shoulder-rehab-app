@@ -269,3 +269,30 @@ def test_calibration_cue_snapshot_voice_dedup_and_seated_silhouette(tmp_path):
         assert np.count_nonzero(front_img) > 0 and np.count_nonzero(side_img) > 0
     finally:
         ctrl.close()
+
+
+def test_the_web_studio_writes_its_mouvement_lines_to_the_journal(monkeypatch, tmp_path):
+    """Merge check: main() starts the journal before choosing the UI, and the local server's own
+    logging setup (uvicorn) keeps it: the studio's calibration, side-on and repetition lines reach it."""
+    from src import app_log
+    monkeypatch.setenv("MOUVEMENT_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("MOUVEMENT_EXPORT_DIR", str(tmp_path / "exports"))
+    journal = app_log.setup(console=False)
+    ctrl = RehabController(_quick_config(), use_hardware=False, base_dir=tmp_path)
+    server, _ = start_server(ctrl)  # 127.0.0.1 only, like the studio's other tests
+    try:
+        ctrl.login_with_code("123456")
+        ctrl.submit_pain_before(1)
+        ctrl.start_current_exercise()
+        t = _calibrate(ctrl, lambda a: body(a), 0.0)
+        t = _feed_rep(ctrl, lambda a: body(a), 36.0, t)
+        _feed_rep(ctrl, lambda a: body(a), 37.0, t)
+        ctrl.start_current_exercise()  # flexion, seated without hips
+        _calibrate(ctrl, lambda a: side_body(a), t + 5, hide_hips=True)
+    finally:
+        server.should_exit = True
+        ctrl.close()
+        app_log.stop()
+    text = journal.path.read_text(encoding="utf-8")
+    assert "Repetition 1 comptee" in text and "Repetition 2 comptee" in text  # mouvement.reps
+    assert "Calibration de profil" in text and "Vue de profil" in text      # mouvement.calibration / .profil

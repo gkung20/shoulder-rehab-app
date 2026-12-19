@@ -3,6 +3,10 @@
 The app opens on Willy's home screen. The first time, Willy runs the guided tour (in English
 or French); afterwards he greets the patient and the session starts from his Start button.
 This file reads the command line; the app itself is `src.desktop_app.App`.
+
+`--web` opens the Rehab Studio instead (patient codes, 2-repetition assessment with progressive
+range of motion): `src.app_backend.RehabController` served by `src.web_server`, shown in a native
+WebView window, or in the browser with `--browser`.
 """
 import sys
 import argparse
@@ -12,7 +16,7 @@ from dataclasses import replace
 from src import __version__, app_log
 from src.app_backend import RehabController
 from src.config import ExerciseConfig
-from src.desktop_app import App, show_startup_error, window_size  # noqa: F401  (kept importable for legacy tests)
+from src.desktop_app import App, show_startup_error, window_size  # noqa: F401  (kept importable for tests)
 from src.exercises import load_exercises
 from src.pose_detector import installed_pose_model
 from src.user_profile import Profile
@@ -35,10 +39,22 @@ def parse_args(argv=None):
     parser.add_argument("--tour", action="store_true", help="Rejouer la visite guidee de Willy / replay Willy's tour")
     parser.add_argument("--skip-home", action="store_true", help="Ouvrir directement la seance, sans l'accueil de Willy")
     parser.add_argument("--exercise", help="Demarrer sur un exercice (1/abduction, both_arms, 2/flexion)")
-    parser.add_argument("--browser", action="store_true", help="Ouvrir dans le navigateur au lieu de la fenetre native")
-    parser.add_argument("--legacy", action="store_true", help="Lancer l'ancien ecran OpenCV/Willy")
+    ui = parser.add_mutually_exclusive_group()
+    ui.add_argument("--web", action="store_true",
+                    help="Studio web (codes patients, bilan en 2 repetitions) au lieu de l'application OpenCV")
+    ui.add_argument("--legacy", action="store_true", help="L'application OpenCV avec Willy (deja le choix par defaut)")
+    parser.add_argument("--browser", action="store_true",
+                        help="Avec --web : ouvrir le studio dans le navigateur au lieu de la fenetre native")
+    parser.add_argument("--progressive", action="store_true",
+                        help="Application OpenCV : amplitude progressive (le maximum du patient au lieu de la cible) ;"
+                             " le studio web l'est toujours")
     parser.add_argument("--debug", action="store_true", help="Temps de chaque etape a l'ecran et dans timings.csv")
-    return parser, parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.browser:
+        if args.legacy:
+            parser.error("--browser ouvre le studio web : il ne va pas avec --legacy")
+        args.web = True  # the browser shows the web studio
+    return parser, args
 
 
 def resolve_exercise_arg(value, parser=None):
@@ -82,9 +98,13 @@ def main(argv=None):
                           platform.platform(), journal.path)
     profile = Profile.load()
     config = build_config(parser, args)
-    if args.legacy:
+    if not args.web:
         return App(args, config, profile).run()
+    return run_web_studio(args, config)
 
+
+def run_web_studio(args, config):
+    """The Rehab Studio (`--web`): the controller, its local server, and a WebView window or the browser."""
     controller = RehabController(config, camera_index=args.camera)
     if args.exercise:
         controller.jump_to_exercise(args.exercise)

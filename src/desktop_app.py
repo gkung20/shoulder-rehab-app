@@ -534,7 +534,9 @@ class App:
         self.exercise = get_exercise(getattr(args, "exercise", None) or profile.exercise)  # the chosen exercise
         shared_script().variant = self.exercise.variant  # Willy's wording: both arms, arm forward
         self.plan = profile.current_plan(self.exercise.apply(config), self.exercise.id)
-        self.progressive_rom = True
+        # Progressive range of motion (the patient's own maximum is the goal) is opt-in here
+        # (--progressive); by default the physio's target zone is the goal. The web studio always uses it.
+        self.progressive_rom = bool(getattr(args, "progressive", False))
         self._best_announced = False
         arm = self.plan.arm or profile.arm or "right"
         self.processor = SessionProcessor(config, arm, exercise=self.exercise, plan=self.plan,

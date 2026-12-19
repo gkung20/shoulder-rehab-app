@@ -144,7 +144,7 @@ def test_native_mouse_buttons_pause_inference_and_finish_before_closing(monkeypa
     monkeypatch.setattr(app.cv2,"waitKey",wait_key)
     # The pain check (tested in test_safety.py) answers 0 here, so the clicks stay the same.
     monkeypatch.setattr(app.App,"ask_pain",lambda self,moment: self.start_session(0) if moment == "before" else self.finish_with_pain(0))
-    assert cli.main(["--legacy", "--skip-home"]) == 0
+    assert cli.main(["--skip-home"]) == 0
     assert created[0].process.call_count == 4
     assert detector.detect.call_count == 4
     assert all(size == window_dimensions for size in rendered_sizes)
@@ -246,7 +246,7 @@ def test_app_opens_on_willys_home_and_reaches_the_session_after_the_safety_rules
                 break
         return 255
     monkeypatch.setattr(app.cv2,"waitKey",wait_key)
-    assert cli.main(["--legacy"]) == 0
+    assert cli.main([]) == 0
     director=directors[0]
     assert screens[0] == "home" and "dashboard" in screens and wanted == []
     assert director.profile.language == "en" and director.profile.tour_done
