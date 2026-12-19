@@ -1,191 +1,205 @@
 /* Clinical Rehab Studio Frontend (Lucide Icons + Chart.js + Live Synced Willy) */
 const I18N = {
   en: {
-    stepPain: "Pain",
-    stepEx1: "Exercise 1",
-    stepEx2: "Exercise 2",
-    stepSummary: "Summary",
-    switchUser: "Switch User",
-    authEyebrow: "SHOULDER RECOVERY STUDIO",
-    authHeading: "Hi! Sign in to start your session",
-    authSub: "Pick a test account or register your profile on the right.",
-    proto1: "1. Check-In & Pain",
-    proto2: "2. Abduction (2 reps)",
-    proto3: "3. Flexion (2 reps)",
-    proto4: "4. Summary",
-    existingUserTab: "Existing Patient (Code)",
-    newUserTab: "New Patient",
-    enterCodeLabel: "Enter your 6-digit personal code",
-    signInBtn: "Sign In",
-    quickDemoLabel: "Quick Test Accounts",
-    fullName: "Full Name",
+    authHelloTitle: "Hi, I'm Willy!",
+    authHelloSub: "I'll guide you through today's session. Type your code, or tap First time here.",
+    signupHelloTitle: "Nice to meet you!",
+    signupHelloSub: "Just a few questions so I can set things up for you.",
+    watchChip: "Watch first",
+    exerciseWord: "Exercise",
+    of: "of",
+    exAbdTitle: "Arm out to the side",
+    exFlxTitle: "Arm forward",
+    anyHeight: "Any comfortable height counts.",
+    ex1DonePrefix: "First exercise done:",
+    peakWord: "highest",
+    skippedWord: "Skipped",
+    painWord: "Pain",
+    qualityGood: "Well done",
+    qualityFix: "Can be smoother",
+    qualityUnknown: "Recorded",
+    restSaved: "Saved for your physio",
+    stepsAbduction: ["Face the camera, with your shoulder and elbow in view.", "Lift your arm out to the side, only as high as is comfortable.", "Pause a second at the top, then lower slowly."],
+    stepsFlexionLast: ["Lift your arm forward, only as high as is comfortable.", "Pause a second at the top, then lower slowly."],
+    stepPain: "Check-in",
+    stepEx1: "Arm to the side",
+    stepEx2: "Arm forward",
+    stepSummary: "Done",
+    switchUser: "Sign out",
+    existingUserTab: "I have a code",
+    newUserTab: "First time here",
+    enterCodeLabel: "Your 6-digit code",
+    signInBtn: "Let's go",
+    quickDemoLabel: "Demo accounts",
+    fullName: "Your name",
     age: "Age",
-    sexLabel: "3D Model / Sex",
-    sexMale: "Man (Blue)",
-    sexFemale: "Woman (Pink)",
-    armLabel: "Affected Shoulder",
-    armRight: "Right Arm",
-    armLeft: "Left Arm",
-    postureLabel: "Default Posture",
+    sexLabel: "Your body guide",
+    sexMale: "Man",
+    sexFemale: "Woman",
+    armLabel: "Which shoulder are we working on?",
+    armRight: "Right",
+    armLeft: "Left",
+    postureLabel: "You usually exercise",
     seatedYes: "Seated",
     seatedNo: "Standing",
-    reasonLabel: "Rehab Goal / Reason (optional)",
-    createProfileBtn: "Create Profile & Generate Code",
-    accountReadyTitle: "Your profile is ready!",
-    accountReadySub: "Save this 6-digit personal code to load your shoulder progress anytime:",
-    continueToPain: "Continue to Pain Check",
-    sessionPostureTitle: "Today's Session Posture",
-    sessionPostureSub: "Helps camera tracking when seated close to a laptop.",
+    reasonLabel: "What happened to your shoulder? (optional)",
+    createProfileBtn: "Create my profile",
+    accountReadyTitle: "Welcome aboard!",
+    accountReadySub: "This is your personal code. Write it down: you'll use it to come back.",
+    continueToPain: "Continue",
+    sessionPostureTitle: "Today you're",
     painLow: "0–3 · Mild",
     painMid: "4–6 · Moderate",
-    painHigh: "7–10 · Severe",
-    highPainTitle: "High pain reported",
-    highPainBody: "Resting today is recommended. You can stop cleanly with Willy or continue gently within zero-pain limits.",
-    stopToday: "Stop & Rest Today",
-    continueGently: "Continue Gently",
-    confirmPainBtn: "Confirm & Preview Exercise",
-    confirmPostPainBtn: "Save & View Progress Summary",
-    painBeforeEyebrow: "STEP 1 · DAILY CHECK-IN",
-    painBeforeTitle: "Posture & shoulder pain check",
-    painBeforeSub: "Select your pain level from 0 (none) to 10 (severe).",
-    painAfterEyebrow: "ASSESSMENT COMPLETE · FINAL CHECK",
-    painAfterTitle: "How does your shoulder feel now after both exercises?",
-    painAfterSub: "Comparing before and after pain helps track safe recovery.",
-    redoCheckinBtn: "Re-check Pain",
-    finishLogoutBtn: "Finish Session",
-    startExerciseBtn: "Start Exercise (2 Reps)",
-    redoEx1Btn: "Redo Ex 1",
-    gentleBadge: "Gentle Pace",
+    painHigh: "7–10 · Strong",
+    highPainTitle: "That's quite a lot of pain",
+    highPainBody: "Resting today is usually the better choice. If you'd still like to move, we'll go extra gently.",
+    stopToday: "Rest today",
+    continueGently: "Go gently",
+    confirmPainBtn: "Continue",
+    confirmPostPainBtn: "See my results",
+    painBeforeTitle: "How much does your shoulder hurt right now?",
+    painBeforeSub: "0 means no pain at all, 10 the worst you can imagine.",
+    painAfterTitle: "And now, after the exercises?",
+    painAfterSub: "Same scale: 0 is no pain, 10 the worst you can imagine.",
+    redoCheckinBtn: "Answer again",
+    finishLogoutBtn: "Finish",
+    startExerciseBtn: "I'm ready",
+    redoEx1Btn: "Redo the first exercise",
+    gentleBadge: "Gentle pace",
     mirrorBtn: "Mirror",
-    calibratingBadge: "CALIBRATING POSTURE",
     calDoneToast: "Calibrated! Lift when ready",
     recordedToast: "Peak Recorded! Lower slowly",
+    notCountedToast: "Not counted: pause at the top",
+    notCountedSmall: "Not counted: lift a little more",
+    phaseRest: "Rest",
+    phaseLift: "Lift",
+    phaseHold: "Pause",
+    phaseLower: "Lower",
+    cameraWarning: "Camera problem",
     pauseBtn: "Pause",
     resumeBtn: "Resume",
     recalBtn: "Recalibrate",
     nextBtn: "Skip",
     hurtBtn: "Feel Pain",
-    summaryEyebrow: "ASSESSMENT COMPLETE",
-    exportPdfBtn: "Export PDF Report",
-    newSessionBtn: "New Assessment",
-    chartTitle: "Session-by-Session Progress Chart",
-    chartSub: "Peak angle recorded over time",
-    ex1Name: "Abduction",
-    ex2Name: "Flexion",
+    summaryEyebrow: "TODAY'S SESSION",
+    exportPdfBtn: "Save a PDF for my physio",
+    newSessionBtn: "New session",
+    chartTitle: "Your progress",
+    chartSub: "How high your arm went, session after session",
+    ex1Name: "Arm to the side",
+    ex2Name: "Arm forward",
     repWord: "Rep",
-    noPriorRecord: "First baseline · Hold 1s at your comfortable max to record it",
-    priorRecordPrefix: "Previous best:",
-    goalBeat: "Goal: beat your last peak",
-    firstBaseline: "Hold steady at max to record baseline",
+    repsWord: "reps",
+    noPriorRecord: "First time: go as high as is comfortable. That becomes your starting point.",
+    priorRecordPrefix: "Last time:",
     manLabel: "Man",
     womanLabel: "Woman",
     rightShort: "Right arm",
     leftShort: "Left arm",
     exportDone: "Report saved in:",
-    bulletsAbduction: [
-      "Sit or stand facing the camera with your shoulder and elbow visible.",
-      "Raise your arm sideways to your comfortable max, hold 1s until recorded, then lower.",
-    ],
-    bulletsFlexion: [
-      "Point your working shoulder toward the camera (a slight turn toward screen works).",
-      "Raise your arm forward to your comfortable max, hold 1s until recorded, then lower.",
-    ],
   },
   fr: {
-    stepPain: "Douleur",
-    stepEx1: "Exercice 1",
-    stepEx2: "Exercice 2",
+    authHelloTitle: "Bonjour, je suis Willy !",
+    authHelloSub: "Je vous accompagne pendant la séance. Entrez votre code, ou touchez Première fois.",
+    signupHelloTitle: "Ravi de vous rencontrer !",
+    signupHelloSub: "Quelques questions pour que je prépare tout pour vous.",
+    watchChip: "Regardez d'abord",
+    exerciseWord: "Exercice",
+    of: "sur",
+    exAbdTitle: "Bras sur le côté",
+    exFlxTitle: "Bras devant",
+    anyHeight: "Toute hauteur confortable compte.",
+    ex1DonePrefix: "Premier exercice terminé :",
+    peakWord: "maximum",
+    skippedWord: "Passé",
+    painWord: "Douleur",
+    qualityGood: "Bien fait",
+    qualityFix: "Peut être plus fluide",
+    qualityUnknown: "Enregistré",
+    restSaved: "Enregistré pour votre kiné",
+    stepsAbduction: ["Placez-vous face à la caméra, épaule et coude visibles.", "Levez le bras sur le côté, seulement jusqu'où c'est confortable.", "Marquez une seconde de pause en haut, puis redescendez doucement."],
+    stepsFlexionLast: ["Levez le bras devant vous, seulement jusqu'où c'est confortable.", "Marquez une seconde de pause en haut, puis redescendez doucement."],
+    stepPain: "Accueil",
+    stepEx1: "Bras sur le côté",
+    stepEx2: "Bras devant",
     stepSummary: "Bilan",
-    switchUser: "Changer",
-    authEyebrow: "RÉÉDUCATION DE L'ÉPAULE",
-    authHeading: "Salut ! Connectez-vous pour commencer",
-    authSub: "Choisissez un compte ou créez un nouveau profil patient à droite.",
-    proto1: "1. Posture & Douleur",
-    proto2: "2. Abduction (2 rép.)",
-    proto3: "3. Flexion (2 rép.)",
-    proto4: "4. Bilan",
-    existingUserTab: "Patient existant (Code)",
-    newUserTab: "Nouveau patient",
-    enterCodeLabel: "Entrez votre code personnel à 6 chiffres",
-    signInBtn: "Connexion",
-    quickDemoLabel: "Comptes de test rapides",
-    fullName: "Nom complet",
+    switchUser: "Se déconnecter",
+    existingUserTab: "J'ai un code",
+    newUserTab: "Première fois",
+    enterCodeLabel: "Votre code à 6 chiffres",
+    signInBtn: "C'est parti",
+    quickDemoLabel: "Comptes de démonstration",
+    fullName: "Votre nom",
     age: "Âge",
-    sexLabel: "Silhouette 3D / Sexe",
-    sexMale: "Homme (Bleu)",
-    sexFemale: "Femme (Rose)",
-    armLabel: "Épaule travaillée",
-    armRight: "Bras droit",
-    armLeft: "Bras gauche",
-    postureLabel: "Posture habituelle",
+    sexLabel: "Votre silhouette guide",
+    sexMale: "Homme",
+    sexFemale: "Femme",
+    armLabel: "Quelle épaule travaillons-nous ?",
+    armRight: "Droite",
+    armLeft: "Gauche",
+    postureLabel: "Vous faites vos exercices",
     seatedYes: "Assis",
     seatedNo: "Debout",
-    reasonLabel: "Motif / Objectif (optionnel)",
-    createProfileBtn: "Créer le profil et générer le code",
-    accountReadyTitle: "Votre profil est prêt !",
-    accountReadySub: "Conservez ce code personnel à 6 chiffres pour retrouver votre progression :",
-    continueToPain: "Passer à la douleur",
-    sessionPostureTitle: "Posture de la séance",
-    sessionPostureSub: "Adapte le suivi caméra lorsque vous êtes assis près de l'écran.",
+    reasonLabel: "Que s'est-il passé à votre épaule ? (facultatif)",
+    createProfileBtn: "Créer mon profil",
+    accountReadyTitle: "Bienvenue !",
+    accountReadySub: "Voici votre code personnel. Notez-le : il vous servira à revenir.",
+    continueToPain: "Continuer",
+    sessionPostureTitle: "Aujourd'hui, vous êtes",
     painLow: "0–3 · Légère",
     painMid: "4–6 · Modérée",
     painHigh: "7–10 · Forte",
-    highPainTitle: "Douleur élevée signalée",
-    highPainBody: "Il est conseillé de vous reposer aujourd'hui. Vous pouvez terminer avec Willy ou continuer doucement.",
-    stopToday: "Arrêter pour aujourd'hui",
-    continueGently: "Continuer doucement",
-    confirmPainBtn: "Valider et voir l'exercice",
-    confirmPostPainBtn: "Enregistrer et voir le bilan",
-    painBeforeEyebrow: "ÉTAPE 1 · ACCUEIL SÉANCE",
-    painBeforeTitle: "Posture et niveau de douleur",
-    painBeforeSub: "Indiquez votre douleur de 0 (aucune) à 10 (intense).",
-    painAfterEyebrow: "SÉANCE TERMINÉE · BILAN FINAL",
-    painAfterTitle: "Comment est votre douleur après les deux exercices ?",
-    painAfterSub: "Comparer avant et après permet de suivre votre tolérance.",
-    redoCheckinBtn: "Revérifier la douleur",
-    finishLogoutBtn: "Terminer la séance",
-    startExerciseBtn: "Commencer l'exercice (2 rép.)",
-    redoEx1Btn: "Refaire Ex 1",
-    gentleBadge: "Mode Doux",
+    highPainTitle: "C'est une douleur assez forte",
+    highPainBody: "Se reposer aujourd'hui est souvent le meilleur choix. Si vous voulez bouger quand même, on ira tout doucement.",
+    stopToday: "Me reposer aujourd'hui",
+    continueGently: "Y aller doucement",
+    confirmPainBtn: "Continuer",
+    confirmPostPainBtn: "Voir mon bilan",
+    painBeforeTitle: "Quelle est votre douleur à l'épaule en ce moment ?",
+    painBeforeSub: "0 : aucune douleur, 10 : la pire douleur imaginable.",
+    painAfterTitle: "Et maintenant, après les exercices ?",
+    painAfterSub: "Même échelle : 0 aucune douleur, 10 la pire imaginable.",
+    redoCheckinBtn: "Répondre à nouveau",
+    finishLogoutBtn: "Terminer",
+    startExerciseBtn: "C'est parti",
+    redoEx1Btn: "Refaire le premier exercice",
+    gentleBadge: "Rythme doux",
     mirrorBtn: "Miroir",
-    calibratingBadge: "CALIBRAGE POSTURE",
     calDoneToast: "Calibrage prêt ! Levez quand vous voulez",
     recordedToast: "Maximum enregistré ! Redescendez",
+    notCountedToast: "Non compté : marquez une pause en haut",
+    notCountedSmall: "Non compté : levez un peu plus",
+    phaseRest: "Repos",
+    phaseLift: "Levez",
+    phaseHold: "Pause",
+    phaseLower: "Baissez",
+    cameraWarning: "Problème de caméra",
     pauseBtn: "Pause",
     resumeBtn: "Reprendre",
     recalBtn: "Recalibrer",
     nextBtn: "Passer",
     hurtBtn: "J'ai mal",
-    summaryEyebrow: "BILAN TERMINÉ",
-    exportPdfBtn: "Exporter le bilan PDF",
+    summaryEyebrow: "SÉANCE DU JOUR",
+    exportPdfBtn: "Enregistrer un PDF pour mon kiné",
     newSessionBtn: "Nouvelle séance",
-    chartTitle: "Courbe de progression par séance",
-    chartSub: "Angle maximal enregistré séance après séance",
-    ex1Name: "Abduction",
-    ex2Name: "Flexion",
+    chartTitle: "Votre progression",
+    chartSub: "La hauteur atteinte par votre bras, séance après séance",
+    ex1Name: "Bras sur le côté",
+    ex2Name: "Bras devant",
     repWord: "Rép.",
-    noPriorRecord: "Première référence · Tenez 1 s à votre maximum pour enregistrer",
-    priorRecordPrefix: "Record précédent :",
-    goalBeat: "Objectif : battre votre record",
-    firstBaseline: "Maintenez au sommet pour enregistrer",
+    repsWord: "rép.",
+    noPriorRecord: "Première fois : montez jusqu'où c'est confortable. Ce sera votre point de départ.",
+    priorRecordPrefix: "La dernière fois :",
     manLabel: "Homme",
     womanLabel: "Femme",
     rightShort: "Bras droit",
     leftShort: "Bras gauche",
     exportDone: "Bilan enregistré dans :",
-    bulletsAbduction: [
-      "Placez-vous face à la caméra avec l'épaule et le coude visibles.",
-      "Levez le bras sur le côté à votre max sans douleur, tenez 1 s, puis baissez.",
-    ],
-    bulletsFlexion: [
-      "Pointez l'épaule travaillée vers la caméra (un léger angle vers l'écran fonctionne).",
-      "Levez le bras devant vous à votre max, maintenez 1 s pour enregistrer, puis baissez.",
-    ],
   },
 };
 
 let state = null;
-let selectedPain = 2;
+let selectedPain = null;  // nothing picked for the patient: their own answer each time
 let sessionSeated = true;
 let signupFormState = { sex: "male", arm: "right", seated: true };
 let ws = null;
@@ -197,6 +211,27 @@ let lastCameraKey = "";
 let lastPreviewKey = "";
 let lastSummaryKey = "";
 let lastPainPostureSyncedStage = "";
+let lastLang = "";
+let lastBannerKind = "";
+let willyDecodeSeq = 0;
+let willyShownUri = "";
+
+/* Set text only when it really changed; optionally fade the new text in (no per-frame flicker). */
+function setText(el, text, animate = false) {
+  if (!el) return;
+  const next = text == null ? "" : String(text);
+  if (el.textContent === next) return;
+  el.textContent = next;
+  if (animate) {
+    el.classList.remove("swap-in");
+    void el.offsetWidth; // restart the animation
+    el.classList.add("swap-in");
+  }
+}
+
+function setHidden(el, hidden) {
+  if (el && el.classList.contains("hidden") !== Boolean(hidden)) el.classList.toggle("hidden", Boolean(hidden));
+}
 
 function refreshIcons() {
   if (window.lucide && typeof window.lucide.createIcons === "function") {
@@ -221,6 +256,9 @@ function t(key) {
 }
 
 function applyStaticTranslations() {
+  const lang = state?.language || "en";
+  if (lang === lastLang) return; // only when the language changes, not 12 times a second
+  lastLang = lang;
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.dataset.i18n;
     el.textContent = t(key);
@@ -228,12 +266,23 @@ function applyStaticTranslations() {
   document.getElementById("langLabel").textContent = state?.language === "fr" ? "EN" : "FR";
 }
 
+/* Decode Willy's next frame off-screen, then swap: the visible sprite never blanks between frames. */
 function updateWillySprites(b64) {
   if (!b64) return;
   const uri = `data:image/png;base64,${b64}`;
-  document.querySelectorAll("[data-willy-img]").forEach((img) => {
-    if (img.src !== uri) img.src = uri;
-  });
+  if (uri === willyShownUri) return;
+  const seq = ++willyDecodeSeq;
+  const probe = new Image();
+  probe.src = uri;
+  const apply = () => {
+    if (seq !== willyDecodeSeq) return; // a newer frame arrived meanwhile
+    willyShownUri = uri;
+    document.querySelectorAll("[data-willy-img]").forEach((img) => {
+      if (img.src !== uri) img.src = uri;
+    });
+  };
+  if (probe.decode) probe.decode().then(apply, apply);
+  else probe.onload = apply;
 }
 
 function buildPainButtons() {
@@ -261,6 +310,7 @@ function syncPainButtonsSelection() {
   Array.from(grid.children).forEach((btn) => {
     btn.classList.toggle("selected", Number(btn.dataset.val) === selectedPain);
   });
+  document.getElementById("btnSubmitPain").disabled = selectedPain === null;
 }
 
 function syncPainPostureSelection() {
@@ -281,11 +331,13 @@ function renderAccounts(accounts) {
     const armTxt = acc.arm === "left" ? t("leftShort") : t("rightShort");
     const abd = acc.abduction_best != null ? `${Math.round(acc.abduction_best)}°` : "--";
     const flx = acc.flexion_best != null ? `${Math.round(acc.flexion_best)}°` : "--";
-    btn.innerHTML = `
-      <div class="demo-code">#${acc.code}</div>
-      <div class="demo-name">${acc.name}</div>
-      <div class="demo-meta">${sexTxt} · ${armTxt} · ${abd} / ${flx}</div>
-    `;
+    [["demo-code", `#${acc.code}`], ["demo-name", acc.name], ["demo-meta", `${sexTxt} · ${armTxt} · ${abd} / ${flx}`]]
+      .forEach(([cls, text]) => {
+        const div = document.createElement("div");
+        div.className = cls;
+        div.textContent = text;
+        btn.appendChild(div);
+      });
     btn.onclick = async () => {
       document.getElementById("codeInput").value = acc.code;
       try {
@@ -420,6 +472,29 @@ function renderProgressChart(history) {
   container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">${gridLines}${drawSeries(abdPts, "#0f766e")}${drawSeries(flxPts, "#4338ca")}</svg>`;
 }
 
+const QUALITY_KEYS = { correct: "qualityGood", to_fix: "qualityFix", unknown: "qualityUnknown" };
+let lastStage = "";
+let authMode = "code";   // sign-in page: "code" (I have a code) or "signup" (first time here)
+
+function showAuthMode() {
+  const signup = authMode === "signup";
+  document.getElementById("tabExisting").classList.toggle("active", !signup);
+  document.getElementById("tabNew").classList.toggle("active", signup);
+  document.getElementById("panelExisting").classList.toggle("hidden", signup);
+  document.getElementById("panelSignup").classList.toggle("hidden", !signup);
+}
+
+function renderAuthBubble() {
+  const signup = authMode === "signup";
+  setText(document.getElementById("authWillyTitle"), t(signup ? "signupHelloTitle" : "authHelloTitle"));
+  setText(document.getElementById("authWillySub"), t(signup ? "signupHelloSub" : "authHelloSub"));
+}
+
+function willyHello(page) {
+  // Willy says hello out loud (once per visit, the server keeps track).
+  post("/api/willy/hello", { page }).catch(() => {});
+}
+
 function renderState(next) {
   state = next;
   if (next.willy_png) {
@@ -434,8 +509,7 @@ function renderState(next) {
   const stepper = document.getElementById("flowStepper");
   if (state.patient) {
     const armShort = state.patient.arm === "left" ? t("leftShort") : t("rightShort");
-    const posShort = state.patient.seated ? t("seatedYes") : t("seatedNo");
-    chipText.textContent = `${state.patient.name} · #${state.patient.code} · ${armShort} · ${posShort}`;
+    setText(chipText, `${state.patient.name.split(" ")[0]} · ${armShort}`);
     chip.classList.remove("hidden");
     logoutBtn.classList.remove("hidden");
     stepper.classList.toggle("hidden", state.stage === "registered" || state.stage === "rest");
@@ -445,6 +519,20 @@ function renderState(next) {
     stepper.classList.add("hidden");
   }
 
+  // The camera picker matters only once the camera is in use.
+  const camVisible = state.stage === "preview" || state.stage === "exercise";
+  setHidden(document.getElementById("cameraControls"), !camVisible);
+  setHidden(document.getElementById("btnRefreshCams"), !camVisible);
+
+  // Willy welcomes each new visitor of the sign-in page, out loud as well as in his bubble.
+  if (state.stage === "auth" && lastStage !== "auth") {
+    authMode = "code";
+    showAuthMode();
+    willyHello("auth");
+  }
+  if (state.stage === "auth") renderAuthBubble();
+  lastStage = state.stage;
+
   // Camera select sync (only mutate options when camera list changes)
   const camSel = document.getElementById("cameraSelect");
   const camSig = JSON.stringify(state.cameras);
@@ -452,7 +540,9 @@ function renderState(next) {
     lastCameraKey = camSig;
     camSel.innerHTML = state.cameras.map((c) => `<option value="${c.index}">${c.label}</option>`).join("");
   }
-  camSel.value = String(state.camera_index);
+  if (document.activeElement !== camSel && camSel.value !== String(state.camera_index)) {
+    camSel.value = String(state.camera_index);
+  }
 
   // Sync mute & pause Lucide icons only on change
   const iconKey = `${state.stage}:${state.muted}:${state.paused}:${state.language}`;
@@ -512,31 +602,33 @@ function renderState(next) {
 
   // Stage-specific renders
   if (state.stage === "registered") {
-    document.getElementById("generatedCodeDisplay").textContent = state.just_registered_code || state.patient?.code || "";
+    setText(document.getElementById("generatedCodeDisplay"), state.just_registered_code || state.patient?.code || "");
   }
 
   if (state.stage === "pain" || state.stage === "pain_after") {
     const after = state.stage === "pain_after";
     if (lastPainPostureSyncedStage !== state.stage) {
       lastPainPostureSyncedStage = state.stage;
+      selectedPain = null;
       sessionSeated = state.patient ? Boolean(state.patient.seated) : true;
     }
     const wb = state.willy_bubble || {};
-    document.getElementById("painWillyTitle").textContent = wb.title || "";
-    document.getElementById("painWillySub").textContent = wb.subtitle || "";
+    setText(document.getElementById("painWillyTitle"), wb.title || "");
+    setText(document.getElementById("painWillySub"), wb.subtitle || "");
 
     const hist = state.history || {};
     const abd = hist.abduction_best != null ? `${t("ex1Name")}: ${Math.round(hist.abduction_best)}°` : `${t("ex1Name")}: --`;
     const flx = hist.flexion_best != null ? `${t("ex2Name")}: ${Math.round(hist.flexion_best)}°` : `${t("ex2Name")}: --`;
-    document.getElementById("painRecordStrip").textContent = `${t("priorRecordPrefix")} ${abd} · ${flx}`;
+    setText(document.getElementById("painRecordStrip"),
+      hist.abduction_best != null || hist.flexion_best != null ? `${t("priorRecordPrefix")} ${abd} · ${flx}` : "");
+    setHidden(document.getElementById("painRecordStrip"), hist.abduction_best == null && hist.flexion_best == null);
 
     document.getElementById("painPostureRow").classList.toggle("hidden", after);
     syncPainPostureSelection();
 
-    document.getElementById("painEyebrow").textContent = t(after ? "painAfterEyebrow" : "painBeforeEyebrow");
-    document.getElementById("painHeading").textContent = t(after ? "painAfterTitle" : "painBeforeTitle");
-    document.getElementById("painSub").textContent = t(after ? "painAfterSub" : "painBeforeSub");
-    document.getElementById("btnSubmitPain").querySelector("span").textContent = t(after ? "confirmPostPainBtn" : "confirmPainBtn");
+    setText(document.getElementById("painHeading"), t(after ? "painAfterTitle" : "painBeforeTitle"));
+    setText(document.getElementById("painSub"), t(after ? "painAfterSub" : "painBeforeSub"));
+    setText(document.getElementById("btnSubmitPain").querySelector("span"), t(after ? "confirmPostPainBtn" : "confirmPainBtn"));
     document.getElementById("highPainAlert").classList.toggle("hidden", !state.high_pain_prompt || after);
     document.getElementById("painSubmitRow").classList.toggle("hidden", Boolean(state.high_pain_prompt && !after));
     syncPainButtonsSelection();
@@ -546,21 +638,20 @@ function renderState(next) {
 
   if (state.stage === "rest") {
     const wb = state.willy_bubble || {};
-    document.getElementById("restWillyTitle").textContent = wb.title || "Rest today";
-    document.getElementById("restWillySub").textContent = wb.subtitle || "";
+    setText(document.getElementById("restWillyTitle"), wb.title || "Rest today");
+    setText(document.getElementById("restWillySub"), wb.subtitle || "");
     const pScore = state.pain_before != null ? `${state.pain_before}/10` : "--";
-    document.getElementById("restMetaPill").textContent = `${state.patient?.name || ""} (#${state.patient?.code || ""}) · Pain ${pScore} · Rest logged`;
+    setText(document.getElementById("restMetaPill"), `${t("painWord")} ${pScore} · ${t("restSaved")}`);
   }
 
   if (state.stage === "preview") {
     const ex = state.exercise;
     const wb = state.willy_bubble || {};
-    document.getElementById("previewCounter").textContent = `${t(ex.index === 0 ? "stepEx1" : "stepEx2").toUpperCase()} · ${ex.index + 1}/${ex.total}`;
-    document.getElementById("previewRepsTag").textContent = `${ex.target_reps} ${t("repWord").toUpperCase()}`;
-    document.getElementById("previewTitle").textContent = ex.name;
-    document.getElementById("previewShoulderHint").textContent = ex.shoulder_hint;
+    setText(document.getElementById("previewCounter"), `${t("exerciseWord")} ${ex.index + 1} ${t("of")} ${ex.total} · ${ex.name}`.toUpperCase());
+    setText(document.getElementById("previewRepsTag"), `${ex.target_reps} ${t("repsWord").toUpperCase()}`);
+    setText(document.getElementById("previewTitle"), t(ex.side_view ? "exFlxTitle" : "exAbdTitle"));
     document.getElementById("previewGentlePill").classList.toggle("hidden", !state.gentle_mode);
-    document.getElementById("previewWillyTip").textContent = wb.subtitle || wb.title || "";
+    setText(document.getElementById("previewWillyTip"), wb.title || "");
 
     const ex1Badge = document.getElementById("previewEx1DoneBadge");
     const redoBtn = document.getElementById("btnPreviewRedoEx1");
@@ -569,7 +660,7 @@ function renderState(next) {
       if (state.ex1_record && state.ex1_record.best_now != null) {
         const d = state.ex1_record.delta;
         const deltaTxt = d != null && d > 0 ? ` (+${Math.round(d)}°)` : "";
-        ex1Badge.textContent = `${t("ex1Name")}: ${Math.round(state.ex1_record.best_now)}° peak recorded${deltaTxt}`;
+        setText(ex1Badge, `${t("ex1DonePrefix")} ${Math.round(state.ex1_record.best_now)}°${deltaTxt}`);
         ex1Badge.classList.remove("hidden");
       } else {
         ex1Badge.classList.add("hidden");
@@ -580,105 +671,33 @@ function renderState(next) {
     }
 
     const recEl = document.getElementById("previewRecordBanner");
-    recEl.textContent = ex.previous_best != null
-      ? `${t("priorRecordPrefix")} ${Math.round(ex.previous_best)}° · ${t("goalBeat")}`
-      : t("noPriorRecord");
+    setText(recEl, ex.previous_best != null
+      ? `${t("priorRecordPrefix")} ${Math.round(ex.previous_best)}°. ${t("anyHeight")}`
+      : t("noPriorRecord"));
 
-    const pKey = `${ex.id}:${state.language}`;
+    const pKey = `${ex.id}:${state.language}:${ex.shoulder_hint}`;
     if (pKey !== lastPreviewKey) {
       lastPreviewKey = pKey;
-      const bullets = ex.side_view ? t("bulletsFlexion") : t("bulletsAbduction");
-      document.getElementById("previewBullets").innerHTML = bullets.map((b) => `<li>${b}</li>`).join("");
+      const steps = ex.side_view ? [ex.shoulder_hint, ...t("stepsFlexionLast")] : t("stepsAbduction");
+      const list = document.getElementById("previewBullets");
+      list.replaceChildren(...steps.map((text) => {
+        const li = document.createElement("li");
+        li.textContent = text;
+        return li;
+      }));
     }
   }
 
   if (state.stage === "exercise" && state.live) {
-    const L = state.live;
-    const ex = state.exercise;
-    document.getElementById("liveExLabel").textContent = `${ex.name.toUpperCase()} · ${L.reps_done}/${L.target_reps}`;
-    document.getElementById("liveGentlePill").classList.toggle("hidden", !state.gentle_mode);
-
-    const pill = document.getElementById("alignPill");
-    if (state.error) {
-      pill.textContent = state.error;
-      pill.className = "status-pill warn";
-    } else {
-      pill.textContent = L.alignment_msg || L.status;
-      pill.className = "status-pill" + (L.alignment_ok === true ? " ok" : L.alignment_ok === false ? " warn" : "");
-    }
-
-    document.getElementById("calOverlay").classList.toggle("hidden", !L.calibrating);
-    if (L.calibrating) {
-      document.getElementById("calPct").textContent = `${L.cal_progress}%`;
-      document.getElementById("calBarFill").style.width = `${L.cal_progress}%`;
-      document.getElementById("calSubtitle").textContent = L.subtitle;
-    }
-    document.getElementById("calDoneToast").classList.toggle("hidden", !L.cal_done_flash || Boolean(L.recorded_flash));
-    document.getElementById("recordedToast").classList.toggle("hidden", !L.recorded_flash);
-
-    const ang = L.angle;
-    document.getElementById("liveAngle").textContent = ang != null ? `${Math.round(ang)}°` : "--°";
-    const frac = ang != null ? Math.min(1, Math.max(0, ang / 150)) : 0;
-    const arc = document.getElementById("gaugeArc");
-    arc.style.strokeDashoffset = String(251.3 * (1 - frac));
-    const beat = ex.previous_best != null && ang != null && ang >= ex.previous_best;
-    arc.style.stroke = beat || L.phase === "HOLD" ? "#15803d" : "#0f766e";
-
-    const deltaEl = document.getElementById("liveDeltaBadge");
-    if (ex.previous_best != null && Math.max(ang || 0, L.session_best || 0) > ex.previous_best) {
-      const d = Math.round(Math.max(ang || 0, L.session_best) - ex.previous_best);
-      deltaEl.textContent = `+${d}°`;
-      deltaEl.classList.remove("hidden");
-    } else {
-      deltaEl.classList.add("hidden");
-    }
-
-    document.getElementById("livePrevMeta").textContent = ex.previous_best != null
-      ? `${t("priorRecordPrefix")} ${Math.round(ex.previous_best)}° · Best ${Math.round(L.session_best)}°`
-      : t("firstBaseline");
-
-    const tick = document.getElementById("gaugePrevTick");
-    if (ex.previous_best != null) {
-      const theta = Math.PI * (1 - Math.min(1, ex.previous_best / 150));
-      tick.setAttribute("x1", String(100 + 66 * Math.cos(theta)));
-      tick.setAttribute("y1", String(98 - 66 * Math.sin(theta)));
-      tick.setAttribute("x2", String(100 + 90 * Math.cos(theta)));
-      tick.setAttribute("y2", String(98 - 90 * Math.sin(theta)));
-      tick.classList.remove("hidden");
-    } else {
-      tick.classList.add("hidden");
-    }
-
-    const rKey = `${ex.id}:${state.language}:${JSON.stringify(L.reps)}`;
-    if (rKey !== lastRepsKey) {
-      lastRepsKey = rKey;
-      const slotsHtml = [];
-      for (let i = 0; i < L.target_reps; i++) {
-        const rep = L.reps[i];
-        if (rep) {
-          slotsHtml.push(`<div class="rep-slot done"><span class="rep-slot-lbl"><i data-lucide="check" class="icon-xxs"></i> ${t("repWord")} ${i + 1}</span><span>${Math.round(rep.peak_deg || 0)}°</span></div>`);
-        } else {
-          slotsHtml.push(`<div class="rep-slot"><span class="rep-slot-lbl">${t("repWord")} ${i + 1}</span><span>—</span></div>`);
-        }
-      }
-      document.getElementById("repSlots").innerHTML = slotsHtml.join("");
-      refreshIcons();
-    }
-
-    const cueCard = document.getElementById("cueCard");
-    cueCard.className = "card willy-studio-panel"
-      + ((L.warning || state.error) ? " warn" : "")
-      + (L.willy_speaking ? " speaking" : "");
-    document.getElementById("cueTitle").textContent = state.error ? "Camera Warning" : L.title;
-    document.getElementById("cueSub").textContent = state.error || L.subtitle;
+    renderLive(state.live, state.exercise);
   }
 
   if (state.stage === "summary") {
     const cards = state.summary || [];
     const wb = state.willy_bubble || {};
-    document.getElementById("summaryTitle").textContent = wb.title || "Your Mobility Summary";
+    setText(document.getElementById("summaryTitle"), wb.title || "Your Mobility Summary");
     const painStr = `${state.pain_before ?? "-"}/10 → ${state.pain_after ?? state.pain_before ?? "-"}/10`;
-    document.getElementById("summaryMetaLine").textContent = `${state.patient?.name || ""} (#${state.patient?.code || ""}) · Pain ${painStr}`;
+    setText(document.getElementById("summaryMetaLine"), `${t("painWord")} ${painStr}`);
 
     const sKey = `${state.language}:${JSON.stringify(cards)}`;
     if (sKey !== lastSummaryKey) {
@@ -688,12 +707,12 @@ function renderState(next) {
           <div class="ex-summary-head">
             <h3>${c.name}</h3>
             <span class="chip ${c.delta > 0 ? "chip-teal" : "chip-dark"}">
-              ${c.best_now != null ? Math.round(c.best_now) + "° peak" : "Skipped"}
-              ${c.delta != null ? (c.delta > 0 ? ` (+${Math.round(c.delta)}°)` : ` (prev ${Math.round(c.previous_best)}°)`) : ""}
+              ${c.best_now != null ? `${Math.round(c.best_now)}° ${t("peakWord")}` : t("skippedWord")}
+              ${c.delta != null && c.delta > 0 ? ` (+${Math.round(c.delta)}°)` : ""}
             </span>
           </div>
           <div class="rep-list">
-            ${c.reps.length ? c.reps.map((r) => `<div class="rep-row"><span>${t("repWord")} ${r.n}</span><span>${Math.round(r.peak_deg || 0)}° · ${r.quality}</span></div>`).join("") : `<div class="rep-row"><span>—</span><span>Skipped</span></div>`}
+            ${c.reps.length ? c.reps.map((r) => `<div class="rep-row"><span>${t("repWord")} ${r.n}</span><span>${Math.round(r.peak_deg || 0)}° · ${t(QUALITY_KEYS[r.quality] || "qualityUnknown")}</span></div>`).join("") : `<div class="rep-row"><span>—</span><span>${t("skippedWord")}</span></div>`}
           </div>
         </div>
       `).join("");
@@ -702,12 +721,121 @@ function renderState(next) {
     renderProgressChart(state.history);
     const toast = document.getElementById("exportToast");
     if (state.last_export_folder) {
-      toast.textContent = `${t("exportDone")} ${state.last_export_folder}`;
+      setText(toast, `${t("exportDone")} ${state.last_export_folder}`);
       toast.classList.remove("hidden");
     } else {
       toast.classList.add("hidden");
     }
   }
+}
+
+const BANNER_ICONS = {
+  calibrating: "timer", setup: "scan-face", framing: "scan-face", warning: "alert-circle",
+  urgent: "check-circle-2", rest: "arrow-down",
+};
+const PHASE_ICONS = { "phase:ready": "hand", "phase:rising": "arrow-up", "phase:hold": "timer", "phase:lowering": "arrow-down" };
+const PHASE_STEP = { "phase:ready": "rest", rest: "rest", "phase:rising": "lift", "phase:hold": "hold", recorded: "hold", "phase:lowering": "lower" };
+
+function renderLive(L, ex) {
+  setText(document.getElementById("liveExLabel"), `${ex.name.toUpperCase()} · ${L.reps_done}/${L.target_reps}`);
+  setHidden(document.getElementById("liveGentlePill"), !state.gentle_mode);
+
+  // Status pill (settled server-side): a position tip when there is one, else the tracking state.
+  const pill = document.getElementById("alignPill");
+  let pillText = L.status_label || "";
+  let tone = L.status_group === "tracking" ? "ok" : L.status_group === "lost" ? "warn" : "";
+  if (state.error) { pillText = state.error; tone = "warn"; }
+  else if (L.alignment_ok === false && L.alignment_msg) { pillText = L.alignment_msg; tone = "warn"; }
+  setText(pill, pillText);
+  const pillClass = "status-pill" + (tone ? ` ${tone}` : "");
+  if (pill.className !== pillClass) pill.className = pillClass;
+
+  // Phase track
+  const step = L.calibrating ? "" : (PHASE_STEP[L.instruction_key] || "");
+  const order = ["rest", "lift", "hold", "lower"];
+  const track = document.getElementById("phaseTrack");
+  track.classList.toggle("dim", !step);
+  track.querySelectorAll("li").forEach((li) => {
+    const i = order.indexOf(li.dataset.phase);
+    li.classList.toggle("active", li.dataset.phase === step);
+    li.classList.toggle("done", Boolean(step) && i < order.indexOf(step) && step !== "rest");
+  });
+
+  // The coach banner: one settled instruction, styled by its kind.
+  const banner = document.getElementById("coachBanner");
+  const kind = state.error ? "framing" : (L.kind || "phase");
+  const bannerClass = `coach-banner kind-${kind}`;
+  if (banner.className !== bannerClass) banner.className = bannerClass;
+  const title = state.error ? t("cameraWarning") : L.title;
+  setText(document.getElementById("cueTitle"), title, true);
+  setText(document.getElementById("cueSub"), state.error || L.subtitle, true);
+  const iconName = BANNER_ICONS[kind] || PHASE_ICONS[L.instruction_key] || "hand";
+  if (iconName !== lastBannerKind) {
+    lastBannerKind = iconName;
+    document.getElementById("coachIcon").innerHTML = `<i data-lucide="${iconName}" class="icon-md"></i>`;
+    refreshIcons();
+  }
+  const calBar = document.getElementById("calBar");
+  setHidden(calBar, !L.calibrating);
+  if (L.calibrating) document.getElementById("calBarFill").style.width = `${L.cal_progress}%`;
+
+  setHidden(document.getElementById("calDoneToast"), !L.cal_done_flash || Boolean(L.recorded_flash) || Boolean(L.not_counted_flash));
+  setHidden(document.getElementById("recordedToast"), !L.recorded_flash);
+  setHidden(document.getElementById("notCountedToast"), !L.not_counted_flash || Boolean(L.recorded_flash));
+  setText(document.querySelector("#notCountedToast span"), t(L.not_counted_small ? "notCountedSmall" : "notCountedToast"));
+
+  // Angle gauge
+  const ang = L.angle;
+  setText(document.getElementById("liveAngle"), ang != null ? `${Math.round(ang)}°` : "--°");
+  const frac = ang != null ? Math.min(1, Math.max(0, ang / 150)) : 0;
+  const arc = document.getElementById("gaugeArc");
+  arc.style.strokeDashoffset = String(251.3 * (1 - frac));
+  const beat = ex.previous_best != null && ang != null && ang >= ex.previous_best;
+  arc.style.stroke = beat || L.phase === "HOLD" ? "#15803d" : "#0f766e";
+
+  const deltaEl = document.getElementById("liveDeltaBadge");
+  if (ex.previous_best != null && Math.max(ang || 0, L.session_best || 0) > ex.previous_best) {
+    setText(deltaEl, `+${Math.round(Math.max(ang || 0, L.session_best) - ex.previous_best)}°`);
+    setHidden(deltaEl, false);
+  } else {
+    setHidden(deltaEl, true);
+  }
+  setText(document.getElementById("livePrevMeta"), ex.previous_best != null
+    ? `${t("priorRecordPrefix")} ${Math.round(ex.previous_best)}°`
+    : t("firstBaseline"));
+
+  const tick = document.getElementById("gaugePrevTick");
+  if (ex.previous_best != null) {
+    const theta = Math.PI * (1 - Math.min(1, ex.previous_best / 150));
+    tick.setAttribute("x1", String(100 + 66 * Math.cos(theta)));
+    tick.setAttribute("y1", String(98 - 66 * Math.sin(theta)));
+    tick.setAttribute("x2", String(100 + 90 * Math.cos(theta)));
+    tick.setAttribute("y2", String(98 - 90 * Math.sin(theta)));
+    setHidden(tick, false);
+  } else {
+    setHidden(tick, true);
+  }
+
+  const rKey = `${ex.id}:${state.language}:${JSON.stringify(L.reps)}`;
+  if (rKey !== lastRepsKey) {
+    lastRepsKey = rKey;
+    const slotsHtml = [];
+    for (let i = 0; i < L.target_reps; i++) {
+      const rep = L.reps[i];
+      if (rep) {
+        slotsHtml.push(`<div class="rep-slot done"><span class="rep-slot-lbl"><i data-lucide="check" class="icon-xxs"></i> ${t("repWord")} ${i + 1}</span><span>${Math.round(rep.peak_deg || 0)}°</span></div>`);
+      } else {
+        slotsHtml.push(`<div class="rep-slot"><span class="rep-slot-lbl">${t("repWord")} ${i + 1}</span><span>—</span></div>`);
+      }
+    }
+    document.getElementById("repSlots").innerHTML = slotsHtml.join("");
+    refreshIcons();
+  }
+
+  // Willy's bubble: what he said, kept a few seconds; otherwise the current tip.
+  const cueCard = document.getElementById("cueCard");
+  cueCard.classList.toggle("speaking", Boolean(L.willy_speaking));
+  setText(document.getElementById("willyLine"), L.willy_line || L.subtitle, true);
 }
 
 function bindEvents() {
@@ -718,13 +846,10 @@ function bindEvents() {
   const panelExisting = document.getElementById("panelExisting");
   const panelSignup = document.getElementById("panelSignup");
 
-  tabExisting.onclick = () => {
-    tabExisting.classList.add("active"); tabNew.classList.remove("active");
-    panelExisting.classList.remove("hidden"); panelSignup.classList.add("hidden");
-  };
+  tabExisting.onclick = () => { authMode = "code"; showAuthMode(); renderAuthBubble(); };
   tabNew.onclick = () => {
-    tabNew.classList.add("active"); tabExisting.classList.remove("active");
-    panelSignup.classList.remove("hidden"); panelExisting.classList.add("hidden");
+    authMode = "signup"; showAuthMode(); renderAuthBubble(); willyHello("signup");
+    document.getElementById("regName").focus();
   };
 
   [["segSex", "sex"], ["segArm", "arm"], ["segSeated", "seated"]].forEach(([id, key]) => {
@@ -785,6 +910,7 @@ function bindEvents() {
   };
 
   document.getElementById("btnSubmitPain").onclick = async () => {
+    if (selectedPain === null) return;
     const url = state.stage === "pain_after" ? "/api/pain/after" : "/api/pain/before";
     const body = state.stage === "pain_after"
       ? { level: selectedPain }

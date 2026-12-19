@@ -100,8 +100,12 @@ class PoseDetector:
             return None
 
         # Mild contrast boost on dim webcams helps side-profile detection without changing UI output.
+        # Hysteresis (on below 85, off above 95) so a room near the threshold does not toggle the
+        # boost every other frame, which would make the landmarks jump.
         src_bgr = frame_bgr
-        if float(frame_bgr[::8, ::8].mean()) < 85.0:
+        luma = float(frame_bgr[::8, ::8].mean())
+        self._boost = luma < (95.0 if getattr(self, "_boost", False) else 85.0)
+        if self._boost:
             ycrcb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2YCrCb)
             clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
             ycrcb[:, :, 0] = clahe.apply(ycrcb[:, :, 0])

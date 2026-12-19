@@ -67,6 +67,9 @@ def repetition_log(evaluation):
 
 CALIBRATION_MARGIN_DEG = 15.  # calibration accepts a resting arm up to target min - 15 deg
 REST_MARGIN_DEG = 8.          # rest threshold = resting angle + 8 deg
+REST_CEILING_DEG = 45.        # a resting arm is never further than this from the trunk
+REST_SETTLE_SEC = 1.4         # still this long = the arm is resting there
+REST_SETTLE_RANGE_DEG = 3.
 RISE_MARGIN_DEG = 7.          # rise threshold = rest threshold + 7 deg
 TARGET_GAP_DEG = 10.          # the rise threshold stays at least 10 deg below the target
 SEATED_TILT_ALLOWANCE_DEG = 5.  # seated: shoulder-line tilt allowed before it counts as leaning
@@ -183,6 +186,7 @@ class SessionProcessor:
         self._started = False
         self._need_rest = True
         self.interrupted_attempts = 0
+        self._still = []              # (time, angle) of the last REST_SETTLE_SEC, to find the rest
         self.frames_total = 0
         self.frames_tracked = 0
         self._reset_pair()
@@ -242,6 +246,27 @@ class SessionProcessor:
             self.config = replace(self.config, abduction=abduction)
             self.rules_engine.config = self.config
         self.state_machine.rest_threshold_deg, self.state_machine.rising_start_deg = rest, rise
+        self.state_machine.resting_deg = resting if self.progressive_rom else None
+
+    def _follow_rest(self, resting):
+        """The arm rests somewhere else than at calibration: move the rest and rise thresholds
+        with it (progressive ROM only), without counting it as a new calibration."""
+        if not self.progressive_rom or resting is None:
+            return
+        resting = round(min(REST_CEILING_DEG, float(resting)), 1)
+        if self.resting_angle is not None and abs(resting - self.resting_angle) < 2.:
+            return
+        self._adapt_rest(resting)
+        self.calibrations_done -= 1
+
+    def _settled(self, now, angle):
+        """True once the arm has stayed within a few degrees for REST_SETTLE_SEC."""
+        self._still.append((now, angle))
+        while len(self._still) > 2 and now - self._still[0][0] > REST_SETTLE_SEC:
+            self._still.pop(0)
+        values = [a for _, a in self._still]
+        return (now - self._still[0][0] >= REST_SETTLE_SEC - .05
+                and max(values) - min(values) <= REST_SETTLE_RANGE_DEG)
 
     def recalibrate(self, arm=None, timestamp_sec=None):
         if timestamp_sec is None:
@@ -253,6 +278,7 @@ class SessionProcessor:
         self.smoother.reset_all()
         self._last_valid_time = None
         self._last_valid_raw = None
+        self._still = []
         self._need_rest = True
         self.last_evaluation = None
         self.calibrator.start(self.arm, timestamp_sec)
@@ -492,12 +518,19 @@ class SessionProcessor:
         self.frames_tracked += 1
         self._last_valid_time = now
         angle = frame.metrics["abduction"]
+        settled = self._settled(now, angle)
         if self._need_rest:
             if angle > self.config.abduction.rest_threshold_deg:
-                frame.status = "REPOS REQUIS"
-                frame.cue = cue_feedback(Cue.LOWER_BEFORE_REP)
-                return frame
+                if settled and angle <= REST_CEILING_DEG and self.progressive_rom:
+                    self._follow_rest(angle)   # this is where the arm rests: start from here
+                else:
+                    frame.status = "REPOS REQUIS"
+                    frame.cue = cue_feedback(Cue.LOWER_BEFORE_REP)
+                    return frame
             self._need_rest = False
+        elif (settled and self.state_machine.current_phase == ExercisePhase.REST
+              and self.resting_angle is not None and angle < self.resting_angle - 4.):
+            self._follow_rest(angle)           # the arm relaxed lower than at calibration
         # Half-belly-up / sitting omits 3D hip drift, seated side-on omits hip lean, and wrist-free
         # tracking omits elbow straightness ("coude") when the wrist leaves the webcam frame.
         drift_unmeasured = self.side_view or (mode == "shoulders" and upper_body_ok)
@@ -516,6 +549,9 @@ class SessionProcessor:
         frame.missing_metrics = missing
         m = frame.metrics
         rep = self.state_machine.update(angle, now, m["lean"], m["shrug"], m["elbow"], m["drift"], missing)
+        if rep is not None and self.state_machine.settled_rest is not None:
+            self._follow_rest(self.state_machine.settled_rest)
+            self.state_machine.settled_rest = None
         frame.phase = self.state_machine.current_phase
         frame.hold_seconds = self.state_machine.hold_duration_sec
         frame.status = ("CADRAGE SERRE" if (mode == "shoulders" and not upper_body_ok)

@@ -25,6 +25,7 @@ ARM_STEP = 10
 ARM_MAX = 160
 WAVE_ELBOWS = (-40, -20, 0, 20, 40)
 CALM_STATUSES = ("CALIBRATION", "SUIVI PERDU", "POSITION A AJUSTER", "EPAULES PRETES", "REPOS REQUIS")
+LOOKING_STATUSES = ("SUIVI PERDU", "POSITION A AJUSTER")  # nobody (or not enough) in view
 # Points of Willy's body in sprite-canvas pixels, for highlights and the bubble's tail.
 ANCHORS = {"head": (282., 150.), "mouth": (282., 230.), "shoulder_L": (172., 352.), "shoulder_R": (388., 352.),
            "trunk": (280., 440.), "arm_L": (100., 357.), "arm_R": (460., 357.)}
@@ -214,6 +215,11 @@ class WillyGuide:
             cue = getattr(analysis, "cue", None)
             if getattr(getattr(cue, "level", None), "value", "") == "WARNING":
                 pose.tilt = 6.
+        elif mode == "running" and status in LOOKING_STATUSES:
+            # The patient left the picture: Willy turns his head toward their image, searching,
+            # instead of freezing with his arms down.
+            pose.look = self.glance_side
+            pose.tilt = 4.
 
         celebrating = now < self._celebrate_until
         if self._act is not None and mode != "running":

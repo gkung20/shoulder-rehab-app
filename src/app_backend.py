@@ -27,21 +27,34 @@ from src.cues import Cue
 from src.exercise_preview import render_3d_stage
 from src.exercises import get_exercise
 from src.i18n import tr
+from src.live_stabilizer import Latch, MonotonicProgress, Settled
 from src.patient_store import PatientAccount
+from src.person_lock import PersonLock
 from src.pose_detector import PoseDetector, installed_pose_model
 from src.pose_worker import PoseWorker
 from src.rules_engine import FeedbackLevel
-from src.willy_lines import cue_line_id, result_line
+from src.willy_lines import cue_line_id, result_line, shared_script
 from src.session_processor import FrameAnalysis, SessionProcessor
 from src.session_store import SessionLog
-from src.silhouette import SilhouetteGuide, draw_silhouette, patient_alignment, side_alignment, side_facing, use_body
-from src.state_machine import ExercisePhase
+from src.silhouette import (BodyFit, SilhouetteGuide, draw_silhouette, fit_front, fit_side, framing_tip_front,
+                            framing_tip_side, side_facing, use_body)
+from src.state_machine import ExercisePhase, MIN_EXCURSION_DEG
 from src.user_profile import Plan
 from src.willy import WillyGuide, exercise_screen_side
 
 EXERCISES_ORDER = ("abduction", "flexion")
 FIXED_REPS = 2
 HIGH_PAIN_THRESHOLD = 7
+
+# How long a new on-screen instruction must persist before it replaces the current one, by kind.
+# Posture warnings and framing problems flicker the most on a webcam, so they wait longest;
+# movement phases follow the patient closely. Urgent ones (recorded peak, pause) show at once.
+SETTLE_SEC = {"calibrating": .3, "setup": .6, "framing": .8, "warning": .9, "phase": .2, "rest": .5}
+WILLY_LINE_SHOW_SEC = 6.5      # Willy's spoken line stays in his bubble this long
+FRAMING_SPEAK_AFTER_SEC = 2.5  # a framing problem must last this long before Willy mentions it
+CAL_STALL_HINT_SEC = 12.       # calibration still not done: one calm, practical tip
+REST_NUDGE_SEC = 30.           # waiting at rest this long between movements: one gentle nudge
+LOST_STATUSES = ("SUIVI PERDU", "POSITION A AJUSTER", "EPAULES PRETES")
 
 
 def detect_cameras(max_indices: int = 3) -> list[dict]:
@@ -116,6 +129,28 @@ class RehabController:
         self._spoken_at = 0.0
         self._spoken_cues_in_ex: set[str] = set()
         self._last_spoken_hold_rep = -1
+        # Calm presentation layer (src.live_stabilizer): what the patient sees and hears.
+        self._instr = Settled(settle=.3, hold=1.0)
+        self._align = Settled(settle=.6, hold=1.0)
+        self._status = Settled(settle=.6, hold=1.0)
+        self._cal_progress = MonotonicProgress()
+        self._recorded = Latch(2.2)
+        self._not_counted = Latch(3.0)   # "not counted: pause at the top" toast
+        self._hello_said: set[str] = set()  # sign-in page welcomes Willy already said this visit
+        self._uncounted_streak = 0       # movements in a row without the hold at the top
+        self._not_counted_small = False  # the last uncounted movement was too small (not unheld)
+        self._small_streak = 0           # too-small movements in a row (the first one is ignored)
+        self._cal_done = Latch(2.4)
+        self._willy_said: tuple[str, float] = ("", float("-inf"))
+        self._ex_started_wall = 0.0
+        self._cal_announced = False
+        self._stall_hinted = False
+        self._rest_nudged = False
+        self._rest_since: Optional[float] = None
+        self._history_cache: Optional[tuple[str, dict]] = None
+        self.person_lock = PersonLock()
+        self.body_fit = BodyFit()          # the silhouette's place on the patient, smoothed
+        self._sil_angle = 0.0              # the silhouette's arm: the patient's last measured angle
         self._demo_t0 = time.monotonic()
         self.last_export_folder: Optional[str] = None
 
@@ -156,6 +191,7 @@ class RehabController:
                 self.cameras.insert(0, {"index": self.camera_index, "label": f"Camera {self.camera_index}"})
             model_variant = installed_pose_model(self.config.pose.model)
             det = PoseDetector(model_variant=model_variant, num_poses=self.config.pose.num_poses)
+            det.choose = self._choose_person
             with self.lock:
                 self.detector = det
         except Exception as exc:
@@ -173,6 +209,7 @@ class RehabController:
         if self.detector is None:
             model_variant = installed_pose_model(self.config.pose.model)
             self.detector = PoseDetector(model_variant=model_variant, num_poses=self.config.pose.num_poses)
+            self.detector.choose = self._choose_person
         if self.capture is None:
             c = self.config.camera
             cap = VideoCaptureManager(
@@ -196,6 +233,35 @@ class RehabController:
             self._stop_event.clear()
             self._pump_thread = threading.Thread(target=self._pump_loop, name="rehab-pump", daemon=True)
             self._pump_thread.start()
+
+    def _choose_person(self, poses) -> Optional[int]:
+        """Which detected person is the patient (MediaPipe runs with num_poses=2).
+
+        Alone in view: always that person (the lock just follows them). Several people: the one
+        nearest the patient's last place (src.person_lock), else the biggest, i.e. the closest to
+        the camera. Without this, MediaPipe's order can swap between frames and the measured arm
+        jumps from one person (or a poster, a reflection) to another.
+        """
+        if not poses:
+            return None
+        if len(poses) == 1:
+            self.person_lock.reset()
+            self.person_lock.choose(poses)
+            return 0
+        index = self.person_lock.choose(poses)
+        if index is not None:
+            return index
+
+        def spread(item):
+            pts = [p for p in item[1][0] if getattr(p, "visibility", 0.) >= .5]
+            if len(pts) < 2:
+                return 0.
+            return (max(p.x for p in pts) - min(p.x for p in pts)) * (max(p.y for p in pts) - min(p.y for p in pts))
+
+        index = max(enumerate(poses), key=spread)[0]
+        self.person_lock.reset()
+        self.person_lock.choose([poses[index]])
+        return index
 
     def _set_pose_active(self, active: bool) -> None:
         if self.worker is not None:
@@ -271,6 +337,7 @@ class RehabController:
             use_body(acc.silhouette_body)
             self._sync_audio_language()
             self.stage = "pain"
+            self._greet()
             return self.state_snapshot()
 
     def signup_patient(self, payload: dict) -> dict:
@@ -293,6 +360,8 @@ class RehabController:
             self.just_registered_code = acc.code
             use_body(acc.silhouette_body)
             self.stage = "registered"
+            self._hello_said.clear()
+            self._say("R0.03", interrupt=True)
             return self.state_snapshot()
 
     def continue_from_code(self) -> dict:
@@ -301,6 +370,7 @@ class RehabController:
                 self.stage = "auth"
             else:
                 self.stage = "pain"
+                self._greet()
             return self.state_snapshot()
 
     def logout(self) -> dict:
@@ -309,7 +379,19 @@ class RehabController:
             self._reset_session_state()
             self.patient = None
             self.stage = "auth"
+            self._hello_said.clear()
             return self.state_snapshot()
+
+    HELLO_LINES = {"auth": "R0.01", "signup": "R0.02"}
+
+    def willy_hello(self, page: str) -> dict:
+        """Willy welcomes the visitor of the sign-in page (and of the sign-up form), once a visit."""
+        with self.lock:
+            line = self.HELLO_LINES.get(page)
+            if line and self.stage == "auth" and page not in self._hello_said:
+                self._hello_said.add(page)
+                self._say(line, interrupt=True)
+            return {"ok": True}
 
     def _reset_session_state(self) -> None:
         self.pain_before = None
@@ -327,9 +409,26 @@ class RehabController:
         self._spoken_text = ""
         self._spoken_at = 0.0
         self.error = ""
+        self._history_cache = None
         self._stop_active_exercise()
 
-    def _stop_active_exercise(self) -> None:
+    def _reset_live_presentation(self) -> None:
+        for stabilizer in (self._instr, self._align, self._status):
+            stabilizer.reset()
+        self._cal_progress.reset()
+        self._recorded.reset()
+        self._not_counted.reset()
+        self._uncounted_streak = self._small_streak = 0
+        self._cal_done.reset()
+        self._cal_announced = False
+        self._stall_hinted = False
+        self._rest_nudged = False
+        self._rest_since = None
+        self.person_lock.reset()
+        self.body_fit.reset()
+        self._sil_angle = 0.0
+
+    def _stop_active_exercise(self, silence: bool = True) -> None:
         self._set_pose_active(False)
         self.paused = False
         self.processor = None
@@ -342,11 +441,60 @@ class RehabController:
         self._spoken_at = 0.0
         self._spoken_cues_in_ex.clear()
         self._last_spoken_hold_rep = -1
-        if self.audio is not None:
+        self._reset_live_presentation()
+        if silence and self.audio is not None:
             try:
                 self.audio.silence()
             except Exception:
                 pass
+
+    # ------------------------------------------------------------------ Willy's voice
+    def _say(self, line_id: str, *, interrupt: bool = False, **values) -> str:
+        """Willy says one line of assets/willy/lines.yaml (or shows it, when muted)."""
+        try:
+            text = shared_script().text(line_id, self.language, **values)
+        except (KeyError, ValueError):
+            return ""
+        return self._say_text(text, interrupt=interrupt)
+
+    def _say_text(self, text: str, *, interrupt: bool = False) -> str:
+        if not text:
+            return ""
+        self._willy_said = (text, time.monotonic())
+        if self.audio is not None and not self.muted:
+            try:
+                self.audio.say(text, self.language, interrupt=interrupt)
+            except Exception:
+                pass
+        return text
+
+    def _first_name(self) -> str:
+        return self.patient.name.split()[0] if self.patient and self.patient.name.strip() else ""
+
+    @staticmethod
+    def _day_part() -> int:
+        hour = time.localtime().tm_hour
+        return 0 if hour < 12 else 1 if hour < 18 else 2
+
+    def _announce_preview(self, *, interrupt: bool = True) -> None:
+        ex_id = EXERCISES_ORDER[self.ex_index]
+        if ex_id == "flexion":
+            arm = self.patient.arm if self.patient else "right"
+            self._say("R1.02", interrupt=interrupt, choice=0 if arm == "right" else 1)
+        else:
+            self._say("R1.01", interrupt=interrupt)
+
+    def _greet(self) -> None:
+        self._say("R1.03", interrupt=True, choice=self._day_part(), name=self._first_name())
+
+    def _history(self) -> Optional[dict]:
+        """The patient's history, read from disk only when it may have changed (not 12x a second)."""
+        if self.patient is None:
+            return None
+        code = self.patient.code
+        if self._history_cache is None or self._history_cache[0] != code:
+            self._history_cache = (code, patient_store.patient_history(code, self.base_dir))
+        return self._history_cache[1]
 
     # ------------------------------------------------------------------ Pain & Protocol flow
     def set_posture(self, seated: bool) -> dict:
@@ -396,7 +544,9 @@ class RehabController:
             rec = log.record(partial=True)
             sdir = patient_store.patient_sessions_dir(self.patient.code, self.base_dir)
             session_store.save_session(rec, directory=sdir)
+            self._history_cache = None
             self.stage = "rest"
+            self._say("R3.05", interrupt=True)
             return self.state_snapshot()
 
     def redo_exercise(self, index: int = 0) -> dict:
@@ -416,11 +566,14 @@ class RehabController:
             best, _ = session_store.previous_best_peak(ex_id, self.patient.arm, directory=sdir)
             self.previous_bests[ex_id] = best
 
-    def _prepare_preview(self, index: int) -> None:
-        self._stop_active_exercise()
+    def _prepare_preview(self, index: int, *, natural: bool = False) -> None:
+        """Show an exercise's demonstration. `natural`: right after the previous exercise ended on
+        its own, so Willy's last words (the final movement) are not cut off."""
+        self._stop_active_exercise(silence=not natural)
         self.ex_index = index
         self._demo_t0 = time.monotonic()
         self.stage = "preview"
+        self._announce_preview(interrupt=not natural)
 
     def start_current_exercise(self) -> dict:
         with self.lock:
@@ -444,6 +597,11 @@ class RehabController:
                 progressive_rom=True,
             )
             self.processor.previous_best_deg = self.previous_bests.get(ex_id)
+            shared_script().variant = exercise.variant  # Willy's wording for this exercise (forward...)
+            self._reset_live_presentation()
+            self._spoken_cues_in_ex.clear()
+            self._last_spoken_hold_rep = -1
+            self._ex_started_wall = time.monotonic()
             self._best_announced = False
             self._last_recorded_flash_at = 0.0
             self._cal_done_flash_until = 0.0
@@ -460,6 +618,8 @@ class RehabController:
             self.stage = "exercise"
             if self.audio is not None:
                 self.audio.begin_session()
+            # One calm setup line; then Willy waits until there is something worth saying.
+            self._say("E3.14" if exercise.side_view else "E3.01", interrupt=True)
         self._ensure_camera_running()
         self._set_pose_active(True)
         with self.lock:
@@ -485,82 +645,182 @@ class RehabController:
         analysis = proc.process(landmarks, world_landmarks, w, h, ts_sec)
         self.analysis = analysis
         min_vis = proc.config.filtering.min_landmark_visibility
+        now_wall = time.monotonic()
+        # The silhouette follows the patient: fit it on their shoulders, and only give a position
+        # tip when they (or their raised arm) would leave the picture.
+        place = None
         if landmarks and len(landmarks) >= 33:
-            seated_now = bool(self.patient.seated) if self.patient else False
-            min_s, max_s = (0.65, 1.45) if seated_now else (0.70, 1.32)
             if proc.side_view:
-                self.alignment = side_alignment(landmarks, world_landmarks, w, h, proc.arm, self.mirror,
-                                                min_vis, min_scale=min_s, max_scale=max_s, seated=seated_now)
+                place = fit_side(landmarks, w, h, proc.arm, self.mirror, min_vis)
+                self.alignment = framing_tip_side(landmarks, world_landmarks, place, w, h, proc.arm,
+                                                  self.mirror, min_vis)
             else:
-                side = exercise_screen_side(proc.arm, self.mirror)
-                self.alignment = patient_alignment(landmarks, w, h, self.mirror, min_visibility=min_vis,
-                                                   side=side, min_scale=min_s, max_scale=max_s, seated=seated_now)
+                place = fit_front(landmarks, w, h, self.mirror, min_vis)
+                self.alignment = framing_tip_front(place, w, h, exercise_screen_side(proc.arm, self.mirror),
+                                                   self.mirror)
         else:
             self.alignment = None
+        self.body_fit.update(place, now_wall)
+        measured = (analysis.metrics or {}).get("abduction")
+        if measured is not None:
+            self._sil_angle = float(measured)
 
-        now_wall = time.monotonic()
         is_cal = analysis.status == "CALIBRATION"
         if self._was_calibrating and not is_cal:
-            self._cal_done_flash_until = now_wall + 2.4
+            self._cal_done.fire(now_wall)
+            self._cal_done_flash_until = now_wall + self._cal_done.hold
         self._was_calibrating = is_cal
-
-        if analysis.cue.code == Cue.HOLD_DONE_LOWER:
+        if analysis.cue.code == Cue.HOLD_DONE_LOWER and not self._recorded.on(now_wall):
+            self._recorded.fire(now_wall)
             self._last_recorded_flash_at = now_wall
 
-        if self.audio is not None and not self.muted:
-            cue_code = analysis.cue.code
-            if cue_code is not None and (
-                analysis.cue.level == FeedbackLevel.WARNING
-                or cue_code in (
-                    Cue.CAL_DONE, Cue.CAL_DONE_TIGHT, Cue.HOLD_DONE_LOWER, Cue.SIDE_ON, Cue.WRONG_SIDE,
-                    Cue.SHOW_SIDE, Cue.SHOULDERS_READY_SHOW_ELBOW,
-                )
-            ):
-                rep_idx = len(self.log.reps) if self.log else 0
-                if cue_code == Cue.HOLD_DONE_LOWER:
-                    should_speak = rep_idx != self._last_spoken_hold_rep
-                else:
-                    should_speak = cue_code.value not in self._spoken_cues_in_ex
-                if should_speak and self.audio.speak_cue(analysis.cue):
-                    if cue_code == Cue.HOLD_DONE_LOWER:
-                        self._last_spoken_hold_rep = rep_idx
-                    else:
-                        self._spoken_cues_in_ex.add(cue_code.value)
-                    lid = cue_line_id(analysis.cue)
-                    script = getattr(self.audio, "script", None)
-                    if lid is not None and script is not None:
-                        self._spoken_text = script.line(lid, self.language).text
-                    else:
-                        self._spoken_text = analysis.cue.message if self.language == "fr" else tr(analysis.cue.message, "en")
-                    self._spoken_at = now_wall
+        # Calm presentation: what the patient sees changes only once it has settled.
+        key, kind, title, subtitle = self._instruction(analysis, is_cal)
+        urgent = kind == "urgent"
+        before = self._instr.shown_key
+        self._instr.update(key, (kind, title, subtitle, analysis.cue.code), now_wall,
+                           settle=SETTLE_SEC.get(kind, .3), urgent=urgent)
+        changed = self._instr.shown_key != before
+        align_key = "none" if self.alignment is None else (bool(self.alignment[0]), self.alignment[1])
+        self._align.update(align_key, self.alignment, now_wall,
+                           settle=.4 if align_key != "none" and self.alignment[0] else .8)
+        self._status.update(self._status_group(analysis.status), analysis.status, now_wall)
+        if is_cal and analysis.calibration_progress:
+            self._cal_progress.update(analysis.calibration_progress[0], now_wall)
+        self._coach(analysis, changed, now_wall)
 
         if analysis.new_evaluation is not None:
             ev = analysis.new_evaluation
+            if not self.rep_counts(ev, proc):
+                # A movement, not a repetition. Say what is missing.
+                small = not self._moved_enough(ev, proc)
+                self._small_streak = self._small_streak + 1 if small else 0
+                if small and self._small_streak < 2:
+                    return analysis  # one small shift (settling in the chair): say nothing
+                self._uncounted_streak += 1
+                self._not_counted.fire(now_wall)
+                self._not_counted_small = small
+                line = "R5.03" if small else "R5.02" if self._uncounted_streak >= 2 else "R5.01"
+                self._say(line, interrupt=True)
+                return analysis
+            self._uncounted_streak = self._small_streak = 0
             if self.log is not None:
                 self.log.add_rep(ev, max(0.0, ts_sec - self.session_t0))
-            if self.audio is not None and not self.muted:
-                self.audio.speak_evaluation(ev)
-                script = getattr(self.audio, "script", None)
-                if script is not None:
-                    try:
-                        self._spoken_text = result_line(script, ev, self.language).text
-                        self._spoken_at = now_wall
-                    except Exception:
-                        pass
-                peak = getattr(ev.metrics, "peak_abduction_deg", None)
-                prev = proc.previous_best_deg
-                if prev is not None and peak is not None and not self._best_announced and peak >= prev + 1.0:
-                    self._best_announced = True
-                    # Speak short record celebration cleanly.
-                    delta = max(1, round(peak - prev))
-                    txt = (f"Nouveau record ! Plus {delta} degrés." if self.language == "fr"
-                           else f"New best! Up {delta} degrees.")
-                    if self.audio.say(txt, self.language, interrupt=False):
-                        self._spoken_text = txt
-                        self._spoken_at = now_wall
+                self.log.reps[-1]["n"] = len(self.log.reps)  # 1, 2: uncounted movements leave no gap
+            self._speak_result(ev, proc)
             if self.log is not None and len(self.log.reps) >= FIXED_REPS:
                 self._complete_current_exercise()
         return analysis
+
+    @staticmethod
+    def rep_counts(ev, proc: SessionProcessor) -> bool:
+        """A repetition counts when it went up, held at the top, and came back down to rest.
+
+        The height is free (progressive ROM: any pain-free height is a good rep, beating the old
+        best is a bonus, never a requirement). Speed and posture remarks do not stop it counting;
+        they become the tip for the next one. Lowering is implied: a movement only ends at rest."""
+        m = getattr(ev, "metrics", None)
+        if m is None or not RehabController._moved_enough(ev, proc):
+            return False
+        hold = float(getattr(m, "hold_duration_sec", 0.0) or 0.0)
+        return hold + 1e-6 >= proc.config.timing.min_hold_time_sec
+
+    @staticmethod
+    def _moved_enough(ev, proc: SessionProcessor) -> bool:
+        """At least MIN_EXCURSION_DEG above the patient's own resting arm (not above the trunk:
+        a wider body rests the arm further out), so shifting the arm in the chair never counts."""
+        peak = getattr(getattr(ev, "metrics", None), "peak_abduction_deg", None)
+        if peak is None:
+            return False
+        resting = getattr(proc, "resting_angle", None)
+        return float(peak) - float(resting or 0.0) >= MIN_EXCURSION_DEG
+
+    # ------------------------------------------------------------------ Calm live coaching
+    @staticmethod
+    def _status_group(status: str) -> str:
+        if status == "CALIBRATION":
+            return "calibrating"
+        if status in LOST_STATUSES:
+            return "lost"
+        if status == "REPOS REQUIS":
+            return "rest"
+        return "tracking"
+
+    def _status_label(self, group: str) -> str:
+        fr = self.language == "fr"
+        return {
+            "calibrating": "Calibrage…" if fr else "Calibrating…",
+            "lost": "Je vous cherche…" if fr else "Looking for you…",
+            "rest": "Baissez le bras" if fr else "Lower your arm",
+            "tracking": "Suivi actif" if fr else "Tracking",
+        }.get(group, "")
+
+    def _coach(self, ana: FrameAnalysis, changed: bool, now: float) -> None:
+        """What Willy says during a movement, from the settled instruction (never raw frames).
+
+        Each kind of message has its moment: the calibration result once, "got it" once per
+        movement, each posture warning once per exercise, a framing problem only once it has
+        lasted, and at most one calm tip when calibration stalls or the patient waits at rest.
+        """
+        shown = self._instr.shown_value
+        if shown is None or self.processor is None:
+            return
+        kind, _title, _sub, code = shown
+        reps = len(self.log.reps) if self.log else 0
+        if changed and code in (Cue.CAL_DONE, Cue.CAL_DONE_TIGHT) and not self._cal_announced:
+            self._cal_announced = True
+            self._say("R2.01", interrupt=True)
+            return
+        if kind == "urgent" and code == Cue.HOLD_DONE_LOWER and reps != self._last_spoken_hold_rep:
+            self._last_spoken_hold_rep = reps
+            self._say("R2.04", interrupt=True)
+            return
+        if kind == "warning" and code is not None and code.value not in self._spoken_cues_in_ex:
+            line_id = cue_line_id(code)
+            if line_id is not None:
+                self._spoken_cues_in_ex.add(code.value)
+                self._say(line_id)
+            return
+        if (kind in ("framing", "setup") and code is not None and code.value not in self._spoken_cues_in_ex
+                and now - self._instr.shown_at >= FRAMING_SPEAK_AFTER_SEC):
+            line_id = "E6.16" if code == Cue.NO_SKELETON else cue_line_id(code)
+            if line_id is not None:
+                self._spoken_cues_in_ex.add(code.value)
+                self._say(line_id)
+            return
+        if (kind in ("calibrating", "setup") and not self._stall_hinted
+                and now - self._ex_started_wall >= CAL_STALL_HINT_SEC):
+            self._stall_hinted = True
+            self._say("R4.01")
+            return
+        at_rest = kind == "phase" and ana.phase == ExercisePhase.REST and self._cal_announced
+        if not at_rest:
+            self._rest_since = None
+        elif self._rest_since is None:
+            self._rest_since = now
+        elif not self._rest_nudged and reps < FIXED_REPS and now - self._rest_since >= REST_NUDGE_SEC:
+            self._rest_nudged = True
+            self._say("R4.02")
+
+    def _speak_result(self, ev, proc: SessionProcessor) -> None:
+        """One line per counted movement: a record first, else encouragement or a single tip."""
+        reps = len(self.log.reps) if self.log else 0
+        last = reps >= FIXED_REPS
+        peak = getattr(ev.metrics, "peak_abduction_deg", None)
+        prev = proc.previous_best_deg
+        if prev is not None and peak is not None and not self._best_announced and peak >= prev + 1.0:
+            self._best_announced = True
+            self._say("E6.17", n=max(1, round(peak - prev)))
+            if last:
+                self._say("R3.03")
+            return
+        if getattr(ev, "status_label", "") != "INDETERMINE" and getattr(ev, "is_correct", False):
+            self._say("R3.03" if last else shared_script().rotate("R3.01", "R3.02"))
+            return
+        try:
+            self._say_text(result_line(shared_script(), ev, self.language).text)
+        except Exception:
+            pass
 
     def _complete_current_exercise(self, *, partial: bool = False) -> None:
         if self.patient is None or self.log is None or self.processor is None:
@@ -574,12 +834,14 @@ class RehabController:
         )
         sdir = patient_store.patient_sessions_dir(self.patient.code, self.base_dir)
         session_store.save_session(rec, directory=sdir)
+        self._history_cache = None
         self.completed_records[ex_id] = rec
-        self._stop_active_exercise()
+        self._stop_active_exercise(silence=partial)
         if not partial and self.ex_index + 1 < len(EXERCISES_ORDER):
-            self._prepare_preview(self.ex_index + 1)
+            self._prepare_preview(self.ex_index + 1, natural=True)
         elif not partial:
             self.stage = "pain_after"
+            self._say("R0.04")
         else:
             self.stage = "pain_after" if self.completed_records else "summary"
 
@@ -594,6 +856,8 @@ class RehabController:
                         self._prepare_preview(self.ex_index + 1)
                     else:
                         self.stage = "pain_after" if self.completed_records else "summary"
+                        if self.stage == "summary":
+                            self._say("R3.04", interrupt=True, name=self._first_name())
             return self.state_snapshot()
 
     def submit_pain_after(self, level: int) -> dict:
@@ -615,7 +879,9 @@ class RehabController:
                         continue
                 for rec in self.completed_records.values():
                     rec["pain_after"] = pain
+            self._history_cache = None
             self.stage = "summary"
+            self._say("R3.04", interrupt=True, name=self._first_name())
             return self.state_snapshot()
 
     def toggle_pause(self) -> dict:
@@ -633,6 +899,8 @@ class RehabController:
                 self.paused = False
                 self._spoken_cues_in_ex.clear()
                 self._last_spoken_hold_rep = -1
+                self._reset_live_presentation()
+                self._ex_started_wall = time.monotonic()
                 self._set_pose_active(True)
                 self.processor.recalibrate(self.processor.arm, self.now_sec)
             return self.state_snapshot()
@@ -748,7 +1016,10 @@ class RehabController:
             frame = self.latest_frame.copy() if self.latest_frame is not None else None
             proc = self.processor
             ana = self.analysis
-            align = self.alignment
+            align = self._align.shown_value  # settled: the rim does not flash green/orange
+            status_group = self._status.shown_key
+            place = dict(self.body_fit.value) if self.body_fit.value else None
+            sil_angle = self._sil_angle
             mirror = self.mirror
             lang = self.language
             patient = self.patient
@@ -769,20 +1040,27 @@ class RehabController:
             user_angle = (ana.metrics or {}).get("abduction")
             target = min(125.0, proc.previous_best_deg + 5.0) if proc.previous_best_deg is not None else 90.0
             hold = proc.config.timing.min_hold_time_sec
-            tracking_ok = status not in ("CALIBRATION", "SUIVI PERDU", "POSITION A AJUSTER", "EPAULES PRETES")
+            tracking_ok = (status_group or self._status_group(status)) in ("tracking", "rest")
             self.guide.advance("running", time.monotonic(), phase=ana.phase, angle=user_angle,
                                target=target, hold=hold, tracking_ok=tracking_ok)
-            s_angle, _ = self.guide.step(target, hold, reactive=True)
             ghost = self.guide.ghost_angle(target, hold)
             side = side_facing(proc.arm, mirror) if proc.side_view else exercise_screen_side(proc.arm, mirror)
             seated_now = bool(patient.seated) if patient is not None else False
-            draw_silhouette(
-                frame, s_angle, side, align, side_view=proc.side_view,
-                show_guides=not calibrating, patient_angle=user_angle,
-                ghost_angle=ghost, lang=lang, progressive_rom=True,
-                previous_best=proc.previous_best_deg, session_best=proc.session_best_deg,
-                seated=seated_now,
-            )
+            if place is None:
+                # Nobody seen yet (or gone for a while): a faint "sit here" outline in the middle.
+                draw_silhouette(frame, 5.0, side, None, opacity=.10, side_view=proc.side_view,
+                                show_guides=False, seated=seated_now, tone="placeholder")
+            else:
+                # On the patient, their own arm angle: green when tracked, amber when they would be
+                # cut off by the picture's edge.
+                good = tracking_ok and (align is None or bool(align[0]))
+                draw_silhouette(
+                    frame, sil_angle, side, align, opacity=.22, side_view=proc.side_view,
+                    show_guides=not calibrating, patient_angle=user_angle,
+                    ghost_angle=ghost, lang=lang, progressive_rom=True,
+                    previous_best=proc.previous_best_deg, session_best=proc.session_best_deg,
+                    seated=seated_now, place=place, tone="tracked" if good else "adjust",
+                )
         ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 82])
         return buf.tobytes() if ok else b""
 
@@ -868,6 +1146,11 @@ class RehabController:
                 ana_for_willy = ana
 
             pose = willy.update(ana_for_willy, mode, proc_for_willy, mirror=mirror, speaking=speaking, now=now)
+            # The web page breathes Willy with CSS; here only real pose changes make a new PNG.
+            # The idle bob (+-2.5 px) and sway (+-2 deg) changed the image on nearly every frame,
+            # sending a fresh PNG 12 times a second and making the sprite shimmer.
+            pose.bob = float(round(pose.bob / 5.) * 5.)
+            pose.tilt = float(round(pose.tilt / 3.) * 3.)
             key = (
                 width, height, pose.side,
                 willy._arm_layer("L", pose), willy._arm_layer("R", pose),
@@ -905,46 +1188,54 @@ class RehabController:
             exercise = get_exercise(ex_id)
             arm = self.patient.arm if self.patient else "right"
             prev_best = self.previous_bests.get(ex_id)
-            history = patient_store.patient_history(self.patient.code, self.base_dir) if self.patient else None
+            # Only the screens that show it get the history (it is large; the socket sends 12/s).
+            history = self._history() if self.stage in ("pain", "pain_after", "rest", "summary") else None
 
             live_info = None
+            now_wall = time.monotonic()
+            said_text, said_at = self._willy_said
+            willy_line = said_text if now_wall - said_at < WILLY_LINE_SHOW_SEC else ""
+            audio_speaking = bool(getattr(self.audio, "speaking", False)) if self.audio is not None else False
             if self.stage == "exercise" and self.processor is not None:
                 ana = self.analysis or FrameAnalysis(0.0, metrics={})
                 m = ana.metrics or {}
-                cal_prog = ana.calibration_progress
                 calibrating = ana.status == "CALIBRATION"
-                title, subtitle = self._instruction_copy(ana, calibrating)
+                shown = self._instr.shown_value
+                if shown is None or self.paused:
+                    # Before the first frame (or paused): the instruction straight from the state.
+                    _key, kind, title, subtitle = self._instruction(ana, calibrating)
+                else:
+                    kind, title, subtitle, _code = shown  # refreshed every frame (language, wording)
                 reps = self.log.reps if self.log else []
-                now_wall = time.monotonic()
-                recorded_flash = (now_wall - self._last_recorded_flash_at) < 2.2
-                cal_done_flash = (now_wall < self._cal_done_flash_until)
-                audio_speaking = bool(getattr(self.audio, "speaking", False)) if self.audio is not None else False
-                live_line = getattr(self.audio, "last_line", None) if self.audio is not None else None
-                live_line_at = getattr(self.audio, "last_line_at", 0.0) if self.audio is not None else 0.0
-                spoken_msg = ""
-                if live_line is not None and live_line_at >= self._spoken_at and (now_wall - live_line_at) < 3.4:
-                    spoken_msg = getattr(live_line, "text", "") or ""
-                elif self._spoken_text and (audio_speaking or (now_wall - self._spoken_at) < 3.2):
-                    spoken_msg = self._spoken_text
-                if spoken_msg:
-                    title = spoken_msg
+                align = self._align.shown_value
+                status_group = self._status.shown_key or self._status_group(ana.status)
+                cal_prog = ana.calibration_progress
+                cal_value = self._cal_progress.value if self._cal_progress.value else (cal_prog[0] if cal_prog else 0.0)
+                phase_name = ana.phase.value if ana.phase else "REST"
                 live_info = {
                     "status": ana.status,
-                    "phase": ana.phase.value if ana.phase else "REST",
+                    "status_group": status_group,
+                    "status_label": self._status_label(status_group),
+                    "phase": phase_name,
                     "angle": round(float(m["abduction"]), 1) if m.get("abduction") is not None else None,
                     "lean": round(float(m["lean"]), 1) if m.get("lean") is not None else None,
                     "shrug_pct": round(float(m["shrug"]) * 100, 1) if m.get("shrug") is not None else None,
                     "calibrating": calibrating,
-                    "cal_progress": round(float(cal_prog[0]) * 100) if cal_prog else 0,
+                    "cal_progress": round(float(cal_value) * 100),
                     "cal_remaining": round(float(cal_prog[1]), 1) if cal_prog else 0.0,
-                    "alignment_ok": None if self.alignment is None else bool(self.alignment[0]),
-                    "alignment_msg": "" if self.alignment is None else tr(self.alignment[1], self.language),
+                    "alignment_ok": None if align is None else bool(align[0]),
+                    "alignment_msg": "" if align is None else tr(align[1], self.language),
+                    "instruction_key": self._instr.shown_key or "",
+                    "kind": kind,
                     "title": title,
                     "subtitle": subtitle,
-                    "willy_speaking": bool(audio_speaking or spoken_msg),
-                    "warning": ana.cue.level == FeedbackLevel.WARNING,
-                    "recorded_flash": recorded_flash,
-                    "cal_done_flash": cal_done_flash,
+                    "willy_line": willy_line,
+                    "willy_speaking": bool(audio_speaking or (willy_line and now_wall - said_at < 2.5)),
+                    "warning": kind == "warning",
+                    "recorded_flash": self._recorded.on(now_wall),
+                    "not_counted_flash": self._not_counted.on(now_wall),
+                    "not_counted_small": self._not_counted_small,
+                    "cal_done_flash": self._cal_done.on(now_wall),
                     "reps_done": len(reps),
                     "target_reps": FIXED_REPS,
                     "session_best": round(float(self.processor.session_best_deg), 1),
@@ -995,6 +1286,8 @@ class RehabController:
                 "high_pain_prompt": self.high_pain_prompt,
                 "gentle_mode": self.gentle_mode,
                 "willy_bubble": self._willy_stage_copy(),
+                "willy_line": willy_line,
+                "willy_speaking": audio_speaking,
                 "ex1_record": ex1_summary,
                 "exercise": {
                     "index": self.ex_index,
@@ -1016,35 +1309,38 @@ class RehabController:
     def _willy_stage_copy(self) -> dict:
         """Localized speech bubble line for non-exercise stages so Willy always speaks on-screen."""
         fr = self.language == "fr"
-        name = self.patient.name.split()[0] if self.patient else ""
+        name = self._first_name()
+        script = shared_script()
         if self.stage == "pain":
             return {
-                "title": (f"Bonjour {name} ! Comment va votre épaule ?" if fr else f"Hi {name}! How is your shoulder today?"),
-                "subtitle": ("Choisissez votre posture (assis ou debout) et votre douleur ci-contre."
-                             if fr else "Confirm whether you're sitting or standing and rate your pain."),
+                "title": script.text("R1.03", self.language, choice=self._day_part(), name=name),
+                "subtitle": ("Dites-moi comment va votre épaule, et je règle la séance pour vous."
+                             if fr else "Tell me how it feels, and I'll set today's session to match."),
             }
         if self.stage == "pain_after":
             return {
-                "title": ("Bravo, les deux exercices sont terminés !" if fr else "Nice work finishing both exercises!"),
-                "subtitle": ("Indiquez comment se sent votre épaule maintenant." if fr else "Rate how your shoulder feels right now."),
+                "title": ("Les deux exercices sont faits, bravo !" if fr else "Both exercises done, well done!"),
+                "subtitle": ("Une dernière question : comment va votre épaule maintenant ?"
+                             if fr else "One last question: how does your shoulder feel now?"),
             }
         if self.stage == "rest":
             return {
-                "title": ("Sage décision — reposez votre épaule aujourd'hui." if fr else "Smart call — rest your shoulder today."),
+                "title": script.text("R3.05", self.language),
                 "subtitle": ("La sécurité passe avant tout. Revenez quand la douleur sera plus calme !"
                              if fr else "Safety comes first. Come back for gentle motion when it feels calmer."),
             }
         if self.stage == "preview":
             return {
-                "title": ("Regardez le modèle 3D à gauche." if fr else "Watch the 3D demonstration on the left."),
-                "subtitle": ("Prenez votre temps — tenez 1 s à votre maximum pour enregistrer."
-                             if fr else "Go at your own pace — hold 1 s at your comfortable max to record."),
+                "title": ("Regardez-moi d'abord, puis à vous." if fr
+                          else "Watch me first, then it's your turn."),
+                "subtitle": ("Pas de hauteur à atteindre : montez jusqu'où c'est confortable et marquez une petite pause en haut."
+                             if fr else "No height to reach: go as high as is comfortable and pause briefly at the top."),
             }
         if self.stage == "summary":
             return {
-                "title": (f"Super séance {name} ! Voici votre bilan." if fr else f"Great session, {name}! Here is your progress."),
-                "subtitle": ("Vous pouvez exporter le rapport PDF ou refaire une évaluation."
-                             if fr else "Export your PDF report anytime or redo an exercise."),
+                "title": script.text("R3.04", self.language, name=name),
+                "subtitle": ("Tout est enregistré. Vous pouvez faire un PDF pour votre kiné."
+                             if fr else "Everything is saved. You can make a PDF for your physio."),
             }
         return {"title": "", "subtitle": ""}
 
@@ -1054,42 +1350,81 @@ class RehabController:
                     if self.language == "fr"
                     else "Raise your arm sideways to your comfortable max, hold 1 s, then lower down.")
         if self.language == "fr":
-            side = "DROITE (regardez à gauche)" if arm == "right" else "GAUCHE (regardez à droite)"
-            return f"Pointez l'épaule {side} vers la caméra. Un léger angle vers l'écran fonctionne."
-        side = "RIGHT (look left)" if arm == "right" else "LEFT (look right)"
-        return f"Point your {side} shoulder toward the camera. Angling slightly toward the screen works."
+            side = "droite" if arm == "right" else "gauche"
+            return f"Tournez-vous pour que l'épaule {side} soit face à la caméra. Un léger angle vers l'écran convient."
+        side = "right" if arm == "right" else "left"
+        return f"Turn so your {side} shoulder faces the camera. A slight angle toward the screen is fine."
 
     def _instruction_copy(self, ana: FrameAnalysis, calibrating: bool) -> tuple[str, str]:
+        _key, _kind, title, subtitle = self._instruction(ana, calibrating)
+        return title, subtitle
+
+    def _instruction(self, ana: FrameAnalysis, calibrating: bool) -> tuple[str, str, str, str]:
+        """(key, kind, title, subtitle) of the instruction for one frame.
+
+        The key names the message (not its wording, so a language switch keeps it); the kind sets
+        how long it must persist before it is shown (SETTLE_SEC) and whether Willy may say it.
+        """
         fr = self.language == "fr"
+        side = bool(self.processor is not None and self.processor.side_view)
+        arm = self.processor.arm if self.processor is not None else "right"
+
+        def pick(en, fr_text):
+            return fr_text if fr else en
+
         if self.paused:
-            return ("Séance en pause", "Appuyez sur Reprendre dès que vous êtes prêt.") if fr else ("Session paused", "Press Resume when you are ready.")
+            return ("paused", "urgent", pick("Session paused", "Séance en pause"),
+                    pick("Press Resume whenever you are ready.", "Appuyez sur Reprendre quand vous voulez."))
+        code = ana.cue.code
         if calibrating:
-            code = ana.cue.code
             if code in (Cue.SIDE_ON, Cue.WRONG_SIDE):
-                return ("Tournez-vous de profil", self._shoulder_hint("flexion", self.processor.arm)) if fr else ("Turn side-on", self._shoulder_hint("flexion", self.processor.arm))
+                return (f"setup:{code.value}", "setup",
+                        pick("Turn side-on", "Tournez-vous de profil"), self._shoulder_hint("flexion", arm))
             if code == Cue.CAL_LOWER_ARM:
-                return ("Baissez le bras pour calibrer", "Gardez le bras relâché le long du corps 3 s.") if fr else ("Lower your arm to calibrate", "Let your arm hang relaxed at rest for 3 s.")
+                return ("setup:lower", "setup", pick("Let your arm hang down", "Laissez le bras descendre"),
+                        pick("Relax it along your body for a moment.", "Relâchez-le le long du corps un instant."))
             if code == Cue.CAL_STRAIGHTEN:
-                return ("Redressez votre dos", "Restez droit sans bouger pendant 3 s.") if fr else ("Straighten your torso", "Sit or stand tall still for 3 s.")
-            if code in (Cue.SHOW_SIDE, Cue.CAL_SHOW_SHOULDERS, Cue.CAL_SHOW_SHOULDERS_REST, Cue.CAL_SHOULDERS_LOW_VISIBILITY):
-                return ("Placez-vous dans le cadre", "Gardez vos épaules et votre coude bien visibles.") if fr else ("Step into frame", "Keep your shoulders and working elbow visible.")
-            return ("Calibrage automatique…", "Gardez le bras relâché 3 secondes sans bouger.") if fr else ("Calibrating posture…", "Keep your arm relaxed still for 3 seconds.")
-        if ana.cue.code == Cue.SIDE_ON:
-            return ("Tournez-vous de côté", self._shoulder_hint("flexion", self.processor.arm)) if fr else ("Turn sideways", self._shoulder_hint("flexion", self.processor.arm))
-        if ana.cue.code == Cue.WRONG_SIDE:
-            return ("Mauvaise épaule face caméra", self._shoulder_hint("flexion", self.processor.arm)) if fr else ("Wrong shoulder facing camera", self._shoulder_hint("flexion", self.processor.arm))
+                return ("setup:straighten", "setup", pick("Sit or stand tall", "Redressez le dos"),
+                        pick("Back straight, shoulders relaxed.", "Dos droit, épaules relâchées."))
+            if code in (Cue.SHOW_SIDE, Cue.CAL_SHOW_SHOULDERS, Cue.CAL_SHOULDERS_LOW_VISIBILITY,
+                        Cue.CAL_SHOULDERS_APART, Cue.NO_SKELETON):
+                return (f"setup:{code.value}", "setup", pick("Step into the picture", "Placez-vous dans l'image"),
+                        pick("Keep your shoulder and elbow on the camera's side visible.",
+                             "Gardez l'épaule et le coude côté caméra visibles.") if side else
+                        pick("Keep both shoulders and your working elbow visible.",
+                             "Gardez les deux épaules et le coude travaillé visibles."))
+            return ("calibrating", "calibrating", pick("Hold still a moment…", "Restez immobile un instant…"),
+                    pick("Arm relaxed down — I'm getting your starting position.",
+                         "Bras relâché — je repère votre position de départ."))
+        if code == Cue.HOLD_DONE_LOWER:
+            return ("recorded", "urgent", pick("Recorded! Lower slowly", "Enregistré ! Redescendez doucement"),
+                    pick("Your peak is saved. Bring your arm back down.", "Votre maximum est noté. Ramenez le bras en bas."))
+        if code in (Cue.SIDE_ON, Cue.WRONG_SIDE):
+            title = (pick("Turn side-on", "Tournez-vous de côté") if code == Cue.SIDE_ON
+                     else pick("Other shoulder to the camera", "L'autre épaule vers la caméra"))
+            return (f"framing:{code.value}", "framing", title, self._shoulder_hint("flexion", arm))
+        if ana.status in LOST_STATUSES or code == Cue.NO_SKELETON:
+            return ("framing:lost", "framing", pick("I can't see your arm", "Je ne vois pas votre bras"),
+                    pick("Keep your shoulder and elbow in the picture.", "Gardez l'épaule et le coude dans l'image."))
         if ana.cue.level == FeedbackLevel.WARNING:
-            return (ana.cue.message if fr else tr(ana.cue.message, "en"), "Corrigez doucement sans forcer.") if fr else (tr(ana.cue.message, "en"), "Adjust gently without forcing.")
+            line_id = cue_line_id(code) if code is not None else None
+            message = shared_script().text(line_id, self.language) if line_id else (
+                ana.cue.message if fr else tr(ana.cue.message, "en"))
+            return (f"warning:{code.value if code else message}", "warning", message,
+                    pick("Gently — no need to force.", "Doucement, sans forcer."))
         if ana.status == "REPOS REQUIS":
-            return ("Ramenez le bras en bas", "Revenez au repos avant la répétition suivante.") if fr else ("Lower your arm to rest", "Return to rest before the next movement.")
-        if ana.status in ("SUIVI PERDU", "POSITION A AJUSTER", "EPAULES PRETES"):
-            return ("Replacez votre épaule et coude", "Assurez-vous que l'épaule et le coude restent visibles.") if fr else ("Adjust framing", "Keep your working shoulder and elbow in frame.")
+            return ("rest", "rest", pick("Lower your arm first", "Baissez d'abord le bras"),
+                    pick("Start each movement from rest.", "Commencez chaque mouvement depuis le repos."))
         if ana.phase == ExercisePhase.HOLD:
-            if ana.hold_seconds >= self.processor.config.timing.min_hold_time_sec:
-                return ("Enregistré ! Redescendez", "Maximum enregistré — redescendez lentement.") if fr else ("Recorded! Lower smoothly", "Peak recorded — lower back slowly.")
-            return ("Maintenez au sommet", "Gardez le bras stable 1 seconde pour enregistrer.") if fr else ("Hold your peak", "Hold steady briefly to record your max.")
+            return ("phase:hold", "phase", pick("Hold it there…", "Restez là…"),
+                    pick("Stay still a moment to record your peak.", "Restez immobile un instant pour noter votre maximum."))
         if ana.phase == ExercisePhase.RISING:
-            return ("Montez à votre maximum", "Levez sans douleur jusqu'où vous pouvez.") if fr else ("Raise to your max", "Lift comfortably as high as feels safe.")
+            return ("phase:rising", "phase", pick("Lift slowly", "Levez doucement"),
+                    pick("Only as high as feels comfortable.", "Seulement jusqu'où c'est confortable."))
         if ana.phase == ExercisePhase.LOWERING:
-            return ("Redescendez doucement", "Ramenez le bras au repos pour compter.") if fr else ("Lower slowly", "Bring your arm back down to complete the rep.")
-        return ("Prêt — Levez quand vous voulez", "Montez à votre rythme puis maintenez au sommet.") if fr else ("Ready — Lift when ready", "Raise at your own pace and hold briefly at peak.")
+            return ("phase:lowering", "phase", pick("Lower slowly", "Redescendez doucement"),
+                    pick("All the way back down to rest.", "Jusqu'en bas, au repos."))
+        motion = (pick("forward", "devant vous") if side else pick("out to the side", "sur le côté"))
+        return ("phase:ready", "phase", pick("Ready when you are", "À vous de jouer"),
+                pick(f"Lift your arm {motion}, pause at the top, then lower.",
+                     f"Levez le bras {motion}, marquez une pause en haut, puis redescendez."))

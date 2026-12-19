@@ -100,6 +100,7 @@ def test_dashboard_draws_silhouette_over_camera(mode):
 
 
 def test_half_body_stops_at_the_hands_reach_with_a_soft_edge():
+    silhouette.use_body(silhouette.DEFAULT_BODY)  # the constants below are the classic body's
     w, h = 1280, 720
     ideal = layout(w, h)
     cover = silhouette_coverage(w, h, "R", 5.)

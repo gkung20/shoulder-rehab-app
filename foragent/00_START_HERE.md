@@ -18,7 +18,7 @@ Patients use a standard laptop webcam (facing or side-on, **sitting or standing*
   - Run legacy OpenCV desktop UI: `.\.env\Scripts\python.exe app_live_cv.py --legacy`
 - **Lint & Test Verification:**
   - Lint: `.\.env\Scripts\python.exe -m ruff check .` (must return `All checks passed!`)
-  - Full tests: `.\.env\Scripts\python.exe -m pytest tests/ -q` (~459 tests, ~2.5 min)
+  - Full tests: `.\.env\Scripts\python.exe -m pytest tests/ -q` (`461 tests`, ~2.5 min)
 - **Strict User & Repo Constraints:**
   1. **Never `git commit` or `git push`** unless the user explicitly asks (`"only push i say so"`).
   2. **Licence Guard (`tests/test_licences.py`):** Every package in `requirements.txt` must appear in bold (`**[pkg]**`) in `docs/licences.md`, and every tracked asset folder containing images/audio/3D/JS files must also be listed in `docs/licences.md`.
@@ -29,4 +29,4 @@ Patients use a standard laptop webcam (facing or side-on, **sitting or standing*
 1. [01_ARCHITECTURE_AND_FILES.md](file:///C:/Users/zakar/OneDrive/Desktop/shoulder-rehab-app/foragent/01_ARCHITECTURE_AND_FILES.md) — Complete file map, dual runtime stacks, persistence (`123456` & `456123`), and hardware capture/threading.
 2. [02_BIOMECHANICS_AND_DETECTION.md](file:///C:/Users/zakar/OneDrive/Desktop/shoulder-rehab-app/foragent/02_BIOMECHANICS_AND_DETECTION.md) — Geometry, `SessionProcessor` front vs side math, progressive ROM hold-at-max state machine, calibration, and silhouette rules.
 3. [03_PIPELINE_STATE_AND_UX.md](file:///C:/Users/zakar/OneDrive/Desktop/shoulder-rehab-app/foragent/03_PIPELINE_STATE_AND_UX.md) — `RehabController` stages, REST/WS/MJPEG API, animated Willy PNG + speech synthesis, and laptop UI layout structure.
-4. [04_KNOWN_GAPS_AND_ROADMAP.md](file:///C:/Users/zakar/OneDrive/Desktop/shoulder-rehab-app/foragent/04_KNOWN_GAPS_AND_ROADMAP.md) — Concrete edge-case bugs, missing flow steps (sitting/standing prompt on login, synced Willy speech bubble, camera switch recovery, side-view hip-flicker fix), and next design choices.
+4. [04_KNOWN_GAPS_AND_ROADMAP.md](file:///C:/Users/zakar/OneDrive/Desktop/shoulder-rehab-app/foragent/04_KNOWN_GAPS_AND_ROADMAP.md) — Completed fixes inventory (`[FIXED]`) and remaining optional future enhancements.

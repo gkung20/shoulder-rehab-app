@@ -29,7 +29,7 @@ flowchart LR
 | File | Role |
 |---|---|
 | `app_live_cv.py` | CLI parser (`--camera`, `--exercise`, `--skip-home`, `--browser`, `--legacy`, `--width`, `--height`, `--zoom`, `--model`). |
-| `src/app_backend.py` | `RehabController` state machine (`auth` -> `registered` -> `pain` -> `preview` -> `exercise` -> `pain_after` -> `summary`), hardware worker pump, JPEG/PNG renderers, PDF export. |
+| `src/app_backend.py` | `RehabController` state machine (`auth` -> `registered` -> `pain` -> `rest` / `preview` -> `exercise` -> `pain_after` -> `summary`), hardware worker pump, JPEG/PNG renderers, voice cue deduplication, PDF export. |
 | `src/web_server.py` | Local Starlette app: REST routes (`/api/...`), `ws_state` WebSocket pushing snapshots + diffed base64 Willy PNGs, async MJPEG generators (`/api/video/live`, `/api/video/demo`). |
 | `src/ui/index.html`, `styles.css`, `app.js` | Single-page clinical SaaS interface (EN/FR i18n, Lucide v0.469.0 icons, Chart.js v4.4.7 + SVG fallback, full-laptop 2-col auth + full-height live studio). |
 
@@ -54,8 +54,9 @@ flowchart LR
 | `config/exercise_config.yaml` & `config/exercises/*.yaml` | Prototype thresholds (`abduction.yaml`, `flexion.yaml`, `both_arms.yaml`) loaded by `src/config.py` and `src/exercises.py`. |
 | `src/geometry.py`, `src/calibration.py`, `src/smoothing.py`, `src/state_machine.py`, `src/rules_engine.py`, `src/session_processor.py` | Full signal-to-rep diagnostic pipeline (detailed in [02_BIOMECHANICS_AND_DETECTION.md](file:///C:/Users/zakar/OneDrive/Desktop/shoulder-rehab-app/foragent/02_BIOMECHANICS_AND_DETECTION.md)). |
 | `src/willy.py` | Composites transparent RGBA layers from `assets/willy/` (`WillyGuide`: waves, points, blinks every 3-6s, idle stretches, cheers on rep/record, mirrors active arm, turns side-on in flexion, animates mouth). |
-| `src/silhouette.py` | Draws transparent 3D MakeHuman guide (`makehuman-male` blue, `makehuman-female` rose-pink, `front` and `side/` sprites), progressive arc wedge + golden previous-best line + reactive pacing (`SilhouetteGuide`). |
-| `src/exercise_preview.py` | `render_3d_stage()` animates the 3D MakeHuman body demonstrating Abduction or Flexion with full movement arc & golden prior best marker for Preview. |
+| `src/silhouette.py` | Draws transparent 3D MakeHuman guide (`makehuman-male` blue, `makehuman-female` rose-pink, `front` and `side/` sprites), progressive arc wedge + golden previous-best line + reactive pacing (`SilhouetteGuide`), and `seated=True` laptop framing with `_draw_chair_guide()` chair contour. |
+| `src/exercise_preview.py` | `render_3d_stage()` animates the 3D MakeHuman body demonstrating Abduction or Flexion (`seated=True/False`) with full movement arc & golden prior best marker for Preview. |
+| `tests/test_new_pipeline.py` | End-to-end tests (`5` cases) covering `123456`/`456123` accounts, signup, full `2x2` assessment + PDF export, HTTP routes + `/api/willy.png`, posture switch, `rest` stage, partial pain-stop, hip stability, voice dedup, and seated silhouettes. |
 | `src/audio_feedback.py`, `src/speech.py`, `src/lip_sync.py`, `src/willy_lines.py` | Non-blocking TTS queue (`edge-tts` default `fr-FR-EloiseNeural` / `en-US-AnaNeural` with `willy_pitch: 1.45` cartoon pitch, local cache + `piper-tts` / Windows SAPI fallbacks) + `LipTrack` 40ms loudness mouth shape sync (`AudioCoach.mouth()`). Note `assets/willy/lines.yaml` holds bilingual tour/coach lines. |
 | `src/history_export.py` & `src/report_generator.py` | Generates ReportLab `bilan.pdf` + Matplotlib trend chart + UTF-8-SIG `mouvements.csv` + raw JSON copies into `Documents/Mouvement/bilan_<timestamp>/` (`MOUVEMENT_EXPORT_DIR` overrides). |
 

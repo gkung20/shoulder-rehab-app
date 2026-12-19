@@ -18,10 +18,10 @@
       </div>
 
       <nav class="stepper hidden" id="flowStepper">
-        <div class="step-pill" data-step="pain"><span class="step-dot">1</span><span data-i18n="stepPain">Pain</span></div>
+        <div class="step-pill" data-step="pain"><span class="step-dot">1</span><span data-i18n="stepPain">Check-in</span></div>
         <div class="step-pill" data-step="ex1"><span class="step-dot">2</span><span data-i18n="stepEx1">Exercise 1</span></div>
         <div class="step-pill" data-step="ex2"><span class="step-dot">3</span><span data-i18n="stepEx2">Exercise 2</span></div>
-        <div class="step-pill" data-step="summary"><span class="step-dot">4</span><span data-i18n="stepSummary">Summary</span></div>
+        <div class="step-pill" data-step="summary"><span class="step-dot">4</span><span data-i18n="stepSummary">Done</span></div>
       </nav>
 
       <div class="header-actions">
@@ -29,14 +29,14 @@
           <i data-lucide="user-check" class="icon-xs"></i>
           <span id="patientChipText"></span>
         </div>
-        <div class="select-wrap" title="Select Camera">
+        <div class="select-wrap" id="cameraControls" title="Camera">
           <i data-lucide="video" class="icon-xs select-icon"></i>
           <select class="header-select" id="cameraSelect"></select>
         </div>
         <button class="btn-icon" id="btnRefreshCams" title="Scan Cameras"><i data-lucide="refresh-cw" class="icon-xs"></i></button>
         <button class="btn-icon" id="btnMute" title="Toggle Voice"><i data-lucide="volume-2" class="icon-sm"></i></button>
         <button class="btn-ghost with-icon" id="btnLang"><i data-lucide="languages" class="icon-xs"></i><span id="langLabel">FR</span></button>
-        <button class="btn-ghost with-icon hidden" id="btnLogout"><i data-lucide="log-out" class="icon-xs"></i><span data-i18n="switchUser">Switch User</span></button>
+        <button class="btn-ghost with-icon hidden" id="btnLogout"><i data-lucide="log-out" class="icon-xs"></i><span data-i18n="switchUser">Sign out</span></button>
       </div>
     </header>
 
@@ -46,85 +46,75 @@
         <div class="auth-split">
           <div class="auth-willy-col">
             <div class="willy-bubble-top">
-              <div class="willy-tag"><i data-lucide="sparkles" class="icon-xxs"></i> Willy Coach</div>
-              <h1 data-i18n="authHeading">Hi! Sign in to start your session</h1>
-              <p class="subtitle" data-i18n="authSub">Pick a test account or register your profile on the right.</p>
+              <h1 id="authWillyTitle">Hi, I'm Willy!</h1>
+              <p class="subtitle" id="authWillySub">I'll guide you through today's session.</p>
             </div>
             <div class="auth-willy-floor">
               <img class="willy-sprite willy-hero" data-willy-img src="/api/willy.png" alt="Willy Coach" />
-            </div>
-            <div class="proto-strip">
-              <span><i data-lucide="heart-pulse" class="icon-xxs"></i> <span data-i18n="proto1">1. Check-In & Pain</span></span>
-              <i data-lucide="chevron-right" class="icon-xxs proto-sep"></i>
-              <span data-i18n="proto2">2. Abduction (2 reps)</span>
-              <i data-lucide="chevron-right" class="icon-xxs proto-sep"></i>
-              <span data-i18n="proto3">3. Flexion (2 reps)</span>
-              <i data-lucide="chevron-right" class="icon-xxs proto-sep"></i>
-              <span data-i18n="proto4">4. Summary</span>
             </div>
           </div>
 
           <div class="auth-form-col">
             <div class="auth-tabs">
-              <button class="tab-btn active" id="tabExisting"><i data-lucide="key-round" class="icon-xs"></i> <span data-i18n="existingUserTab">Existing Patient (Code)</span></button>
-              <button class="tab-btn" id="tabNew"><i data-lucide="user-plus" class="icon-xs"></i> <span data-i18n="newUserTab">New Patient</span></button>
+              <button class="tab-btn active" id="tabExisting"><i data-lucide="key-round" class="icon-xs"></i> <span data-i18n="existingUserTab">I have a code</span></button>
+              <button class="tab-btn" id="tabNew"><i data-lucide="user-plus" class="icon-xs"></i> <span data-i18n="newUserTab">First time here</span></button>
             </div>
 
             <!-- Existing User Panel -->
             <div class="card auth-card" id="panelExisting">
-              <label class="field-label" for="codeInput" data-i18n="enterCodeLabel">Enter your 6-digit personal code</label>
+              <label class="field-label" for="codeInput" data-i18n="enterCodeLabel">Your 6-digit code</label>
               <div class="code-row">
-                <input id="codeInput" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="off" />
-                <button class="btn-primary with-icon" id="btnLogin"><span data-i18n="signInBtn">Sign In</span><i data-lucide="arrow-right" class="icon-sm"></i></button>
+                <input id="codeInput" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="······" autocomplete="off" />
+                <button class="btn-primary with-icon" id="btnLogin"><span data-i18n="signInBtn">Let's go</span><i data-lucide="arrow-right" class="icon-sm"></i></button>
               </div>
               <div class="form-error hidden" id="loginError"></div>
 
-              <div class="demo-section">
-                <div class="demo-label" data-i18n="quickDemoLabel">Quick Test Accounts</div>
+              <details class="demo-section">
+                <summary class="demo-label" data-i18n="quickDemoLabel">Demo accounts</summary>
                 <div class="demo-grid" id="demoAccountsGrid"></div>
-              </div>
+              </details>
             </div>
 
             <!-- New User Registration Panel -->
             <form class="card auth-card hidden" id="panelSignup">
               <div class="form-grid">
                 <div class="field span-2">
-                  <label class="field-label" for="regName" data-i18n="fullName">Full Name</label>
-                  <input id="regName" class="text-input" type="text" required placeholder="e.g. Alex Martin" />
+                  <label class="field-label" for="regName" data-i18n="fullName">Your name</label>
+                  <input id="regName" class="text-input" type="text" required autocomplete="name" />
                 </div>
                 <div class="field">
                   <label class="field-label" for="regAge" data-i18n="age">Age</label>
-                  <input id="regAge" class="text-input" type="number" min="5" max="120" value="35" required />
+                  <input id="regAge" class="text-input" type="number" min="5" max="120" required inputmode="numeric" />
                 </div>
                 <div class="field">
-                  <label class="field-label" data-i18n="sexLabel">3D Model / Sex</label>
+                  <label class="field-label" data-i18n="sexLabel">Your body guide</label>
                   <div class="segmented" id="segSex">
-                    <button type="button" class="seg-btn active" data-val="male" data-i18n="sexMale">Man (Blue)</button>
-                    <button type="button" class="seg-btn" data-val="female" data-i18n="sexFemale">Woman (Pink)</button>
+                    <button type="button" class="seg-btn active" data-val="male" data-i18n="sexMale">Man</button>
+                    <button type="button" class="seg-btn" data-val="female" data-i18n="sexFemale">Woman</button>
                   </div>
                 </div>
                 <div class="field">
-                  <label class="field-label" data-i18n="armLabel">Affected Shoulder</label>
+                  <label class="field-label" data-i18n="armLabel">Which shoulder are we working on?</label>
                   <div class="segmented" id="segArm">
-                    <button type="button" class="seg-btn active" data-val="right" data-i18n="armRight">Right Arm</button>
-                    <button type="button" class="seg-btn" data-val="left" data-i18n="armLeft">Left Arm</button>
+                    <button type="button" class="seg-btn active" data-val="right" data-i18n="armRight">Right</button>
+                    <button type="button" class="seg-btn" data-val="left" data-i18n="armLeft">Left</button>
                   </div>
                 </div>
                 <div class="field">
-                  <label class="field-label" data-i18n="postureLabel">Default Posture</label>
+                  <label class="field-label" data-i18n="postureLabel">You usually exercise</label>
                   <div class="segmented" id="segSeated">
                     <button type="button" class="seg-btn active" data-val="true" data-i18n="seatedYes">Seated</button>
                     <button type="button" class="seg-btn" data-val="false" data-i18n="seatedNo">Standing</button>
                   </div>
                 </div>
                 <div class="field span-2">
-                  <label class="field-label" for="regReason" data-i18n="reasonLabel">Rehab Goal / Reason (optional)</label>
-                  <input id="regReason" class="text-input" type="text" placeholder="e.g. Post-injury mobility recovery" />
+                  <label class="field-label" for="regReason" data-i18n="reasonLabel">What happened to your shoulder? (optional)</label>
+                  <input id="regReason" class="text-input" type="text" />
                 </div>
               </div>
               <div class="form-error hidden" id="signupError"></div>
               <div class="form-footer">
-                <button type="submit" class="btn-primary full-width with-icon-center"><i data-lucide="check-circle-2" class="icon-sm"></i><span data-i18n="createProfileBtn">Create Profile & Generate Code</span></button>
+                <button type="submit" class="btn-primary full-width with-icon-center"><i data-lucide="check-circle-2" class="icon-sm"></i><span data-i18n="createProfileBtn">Create my profile</span></button>
               </div>
             </form>
           </div>
@@ -136,10 +126,10 @@
         <div class="center-viewport">
           <div class="card center-card">
             <img class="willy-sprite willy-sm center-willy" data-willy-img src="/api/willy.png" alt="Willy" />
-            <h2 data-i18n="accountReadyTitle">Your profile is ready!</h2>
-            <p class="subtitle" data-i18n="accountReadySub">Save this 6-digit personal code to load your shoulder progress anytime:</p>
+            <h2 data-i18n="accountReadyTitle">Welcome aboard!</h2>
+            <p class="subtitle" data-i18n="accountReadySub">This is your personal code. Write it down: you'll use it to come back.</p>
             <div class="big-code" id="generatedCodeDisplay">------</div>
-            <button class="btn-primary with-icon-center full-width" id="btnContinueRegistered"><span data-i18n="continueToPain">Continue to Pain Check</span><i data-lucide="arrow-right" class="icon-sm"></i></button>
+            <button class="btn-primary with-icon-center full-width" id="btnContinueRegistered"><span data-i18n="continueToPain">Continue</span><i data-lucide="arrow-right" class="icon-sm"></i></button>
           </div>
         </div>
       </section>
@@ -150,7 +140,6 @@
           <!-- Left: Live Willy Coach Stage + Prior Records -->
           <div class="pain-willy-col">
             <div class="willy-bubble-top">
-              <div class="willy-tag"><i data-lucide="sparkles" class="icon-xxs"></i> Willy Coach</div>
               <div class="bubble-lead" id="painWillyTitle">How is your shoulder today?</div>
               <p class="subtitle" id="painWillySub">Confirm your posture and pain score to start safely.</p>
             </div>
@@ -162,7 +151,6 @@
 
           <!-- Right: Posture Selection (Before Only) + Smooth Pain Buttons -->
           <div class="card pain-card">
-            <div class="eyebrow" id="painEyebrow">STEP 1 · PAIN CHECK</div>
             <h2 id="painHeading">How painful is your shoulder right now?</h2>
             <p class="subtitle" id="painSub">Select from 0 (no pain) to 10 (severe pain).</p>
 
@@ -170,10 +158,7 @@
             <div class="posture-check-row" id="painPostureRow">
               <div class="posture-label-group">
                 <i data-lucide="armchair" class="icon-sm posture-icon"></i>
-                <div>
-                  <strong data-i18n="sessionPostureTitle">Today's Session Posture</strong>
-                  <span data-i18n="sessionPostureSub">Helps camera tracking when seated close to a laptop.</span>
-                </div>
+                <strong data-i18n="sessionPostureTitle">Today you're</strong>
               </div>
               <div class="segmented posture-seg" id="segPainPosture">
                 <button type="button" class="seg-btn" data-val="true"><i data-lucide="armchair" class="icon-xxs"></i> <span data-i18n="seatedYes">Seated</span></button>
@@ -211,7 +196,6 @@
         <div class="center-viewport">
           <div class="card rest-card">
             <div class="willy-bubble-top">
-              <div class="willy-tag"><i data-lucide="heart-handshake" class="icon-xxs"></i> Willy Coach</div>
               <h2 id="restWillyTitle">Smart call — rest your shoulder today.</h2>
               <p class="subtitle" id="restWillySub">Safety comes first. Come back for gentle motion when your shoulder feels calmer.</p>
             </div>
@@ -232,7 +216,7 @@
         <div class="preview-grid">
           <div class="card stage-card">
             <div class="stage-top-bar">
-              <span class="chip chip-dark"><i data-lucide="box" class="icon-xxs"></i> 3D DEMONSTRATION</span>
+              <span class="chip chip-dark"><i data-lucide="eye" class="icon-xxs"></i> <span data-i18n="watchChip">Watch first</span></span>
               <span class="chip chip-teal" id="previewRepsTag">2 REPS</span>
             </div>
             <img id="demoStream" class="demo-video" alt="3D Exercise Demonstration" />
@@ -247,17 +231,12 @@
 
             <div class="ex1-done-badge hidden" id="previewEx1DoneBadge"></div>
 
-            <div class="shoulder-callout">
-              <i data-lucide="compass" class="icon-sm callout-icon"></i>
-              <span id="previewShoulderHint"></span>
-            </div>
-
             <div class="record-banner">
               <i data-lucide="award" class="icon-xs"></i>
               <span id="previewRecordBanner"></span>
             </div>
 
-            <ul class="bullet-list" id="previewBullets"></ul>
+            <ol class="step-list" id="previewBullets"></ol>
 
             <div class="willy-inline-note">
               <img class="willy-sprite willy-xs" data-willy-img src="/api/willy.png" alt="Willy" />
@@ -266,7 +245,7 @@
 
             <div class="preview-footer-row">
               <button class="btn-outline with-icon hidden" id="btnPreviewRedoEx1"><i data-lucide="rotate-ccw" class="icon-xs"></i><span data-i18n="redoEx1Btn">Redo Exercise 1</span></button>
-              <button class="btn-primary btn-lg with-icon-center flex-1" id="btnStartExercise"><i data-lucide="play" class="icon-sm"></i><span data-i18n="startExerciseBtn">Start Exercise (2 Reps)</span></button>
+              <button class="btn-primary btn-lg with-icon-center flex-1" id="btnStartExercise"><i data-lucide="play" class="icon-sm"></i><span data-i18n="startExerciseBtn">I'm ready</span></button>
             </div>
           </div>
         </div>
@@ -277,7 +256,13 @@
         <div class="studio-grid">
           <div class="card live-stage-card">
             <div class="live-hud-top">
-              <div class="status-pill" id="alignPill">Positioning…</div>
+              <div class="status-pill" id="alignPill">…</div>
+              <ol class="phase-track" id="phaseTrack" aria-label="Movement steps">
+                <li data-phase="rest"><span class="phase-dot"></span><span data-i18n="phaseRest">Rest</span></li>
+                <li data-phase="lift"><span class="phase-dot"></span><span data-i18n="phaseLift">Lift</span></li>
+                <li data-phase="hold"><span class="phase-dot"></span><span data-i18n="phaseHold">Pause</span></li>
+                <li data-phase="lower"><span class="phase-dot"></span><span data-i18n="phaseLower">Lower</span></li>
+              </ol>
               <div class="hud-right-group">
                 <div class="chip chip-gentle hidden" id="liveGentlePill"><i data-lucide="feather" class="icon-xxs"></i> <span data-i18n="gentleBadge">Gentle</span></div>
                 <button class="hud-mini-btn with-icon" id="btnMirror" title="Flip Camera"><i data-lucide="flip-horizontal-2" class="icon-xs"></i><span data-i18n="mirrorBtn">Mirror</span></button>
@@ -286,25 +271,25 @@
 
             <img id="liveStream" class="live-video" alt="Live Camera Feed" />
 
-            <!-- Calibration Loader Overlay -->
-            <div class="cal-overlay hidden" id="calOverlay">
-              <div class="cal-head">
-                <span data-i18n="calibratingBadge">CALIBRATING POSTURE</span>
-                <span id="calPct">0%</span>
-              </div>
-              <div class="cal-bar"><div class="cal-fill" id="calBarFill"></div></div>
-              <p id="calSubtitle">Keep your arm relaxed down for 3 seconds…</p>
-            </div>
-
             <div class="recorded-toast hidden" id="calDoneToast"><i data-lucide="check-circle-2" class="icon-sm"></i><span data-i18n="calDoneToast">Calibrated! Lift when ready</span></div>
+            <div class="recorded-toast not-counted hidden" id="notCountedToast"><i data-lucide="pause-circle" class="icon-sm"></i><span data-i18n="notCountedToast">Not counted: pause at the top</span></div>
             <div class="recorded-toast hidden" id="recordedToast"><i data-lucide="check-circle-2" class="icon-sm"></i><span data-i18n="recordedToast">Peak Recorded! Lower slowly</span></div>
+
+            <!-- One calm, large instruction where the patient is looking (settled server-side). -->
+            <div class="coach-banner" id="coachBanner" aria-live="polite">
+              <div class="coach-banner-icon" id="coachIcon"><i data-lucide="hand" class="icon-md"></i></div>
+              <div class="coach-banner-text">
+                <div class="coach-title" id="cueTitle">Preparing camera…</div>
+                <div class="coach-sub" id="cueSub">Hold steady a moment.</div>
+                <div class="cal-bar hidden" id="calBar"><div class="cal-fill" id="calBarFill"></div></div>
+              </div>
+            </div>
           </div>
 
           <aside class="telemetry-col">
-            <!-- Top Right: Compact Angle Gauge + 2 Reps -->
             <div class="card metric-card">
               <div class="gauge-header">
-                <span class="eyebrow" id="liveExLabel">ABDUCTION · 2 REPS</span>
+                <span class="eyebrow" id="liveExLabel">ABDUCTION</span>
                 <span class="delta-badge hidden" id="liveDeltaBadge">+0°</span>
               </div>
 
@@ -324,19 +309,17 @@
               <div class="rep-slots" id="repSlots"></div>
             </div>
 
-            <!-- Middle-to-Bottom Right: Classic Willy Stage (Synced Speech Bubble ABOVE + Full Tall Willy BELOW) -->
+            <!-- Willy: his bubble shows only what he actually says, so it never flips back and forth. -->
             <div class="card willy-studio-panel" id="cueCard">
               <div class="willy-speech-top">
-                <div class="willy-tag" id="willySpeakBadge"><i data-lucide="message-circle" class="icon-xxs"></i> <span>Willy Coach</span></div>
-                <div class="cue-title" id="cueTitle">Preparing camera…</div>
-                <div class="cue-sub" id="cueSub">Hold steady to calibrate.</div>
+                <div class="willy-tag" id="willySpeakBadge"><i data-lucide="message-circle" class="icon-xxs"></i> <span>Willy</span></div>
+                <div class="cue-sub" id="willyLine">…</div>
               </div>
               <div class="willy-full-stage">
                 <img class="willy-sprite willy-studio-tall" data-willy-img src="/api/willy.png" alt="Willy Coach" />
               </div>
             </div>
 
-            <!-- Bottom Controls Row -->
             <div class="studio-controls">
               <button class="btn-outline with-icon-center" id="btnPause"><i data-lucide="pause" class="icon-xs"></i><span id="pauseText">Pause</span></button>
               <button class="btn-outline with-icon-center" id="btnRecal"><i data-lucide="rotate-ccw" class="icon-xs"></i><span data-i18n="recalBtn">Recalibrate</span></button>
@@ -354,15 +337,15 @@
             <div class="summary-hero-left">
               <img class="willy-sprite willy-sm" data-willy-img src="/api/willy.png" alt="Willy" />
               <div class="summary-speech-card">
-                <div class="eyebrow" data-i18n="summaryEyebrow">ASSESSMENT COMPLETE</div>
+                <div class="eyebrow" data-i18n="summaryEyebrow">TODAY'S SESSION</div>
                 <h2 id="summaryTitle">Great session! Your mobility summary</h2>
                 <p class="subtitle" id="summaryMetaLine"></p>
               </div>
             </div>
             <div class="summary-header-actions">
               <button class="btn-outline with-icon" id="btnSummaryRedoEx1"><i data-lucide="rotate-ccw" class="icon-xs"></i><span data-i18n="redoEx1Btn">Redo Ex 1</span></button>
-              <button class="btn-outline with-icon" id="btnExportPdf"><i data-lucide="file-down" class="icon-xs"></i><span data-i18n="exportPdfBtn">Export PDF Report</span></button>
-              <button class="btn-primary with-icon" id="btnNewAssessment"><i data-lucide="refresh-cw" class="icon-xs"></i><span data-i18n="newSessionBtn">New Assessment</span></button>
+              <button class="btn-outline with-icon" id="btnExportPdf"><i data-lucide="file-down" class="icon-xs"></i><span data-i18n="exportPdfBtn">Save a PDF for my physio</span></button>
+              <button class="btn-primary with-icon" id="btnNewAssessment"><i data-lucide="refresh-cw" class="icon-xs"></i><span data-i18n="newSessionBtn">New session</span></button>
             </div>
           </div>
           <div class="export-toast hidden" id="exportToast"></div>
@@ -372,8 +355,8 @@
           <div class="card chart-card">
             <div class="chart-head">
               <div>
-                <h3 data-i18n="chartTitle">Session-by-Session Progress Chart</h3>
-                <p class="subtitle" data-i18n="chartSub">Peak angle recorded over time</p>
+                <h3 data-i18n="chartTitle">Your progress</h3>
+                <p class="subtitle" data-i18n="chartSub">How high your arm went, session after session</p>
               </div>
               <div class="chart-legend">
                 <span><i class="dot-teal"></i> <span data-i18n="ex1Name">Abduction</span></span>

@@ -1058,6 +1058,9 @@ E6.17:
   anim: cheer
   en: "New personal best! Up {n} degrees from last session."
   fr: "Nouveau record ! Plus {n} degrés qu'à la dernière séance."
+  one:
+    en: "New personal best! Up 1 degree from last session."
+    fr: "Nouveau record ! Plus 1 degré qu'à la dernière séance."
 E6.05:
   moment: Sound turned off
   anim: idle
@@ -1215,3 +1218,119 @@ P1.04:
   anim: cheer
   en: "Exercise {n} done! Watch the next movement and press Ready when you want to continue."
   fr: "Exercice {n} terminé ! Regardez le prochain mouvement et appuyez quand vous êtes prêt."
+
+# --- Clinical studio: progressive range of motion (lift to your own comfortable max) ---------
+# No target zone here: the patient goes as high as is comfortable, holds, and the peak is kept.
+R1.01:
+  moment: Studio preview, exercise 1 (arm sideways, facing the camera)
+  anim: demo
+  en: "Exercise one: lift your arm out to the side, only as high as feels comfortable."
+  fr: "Exercice un : levez le bras sur le côté, seulement jusqu'où c'est confortable."
+R1.02:
+  moment: Studio preview, exercise 2 (arm forward, camera beside the patient)
+  anim: demo
+  en: "Exercise two: turn your {right / left} shoulder to the camera, then lift your arm forward."
+  fr: "Exercice deux : tournez l'épaule {droite / gauche} vers la caméra, puis levez le bras devant."
+R1.03:
+  moment: Studio check-in greeting (morning, afternoon, evening)
+  anim: wave
+  en: "{Good morning / Good afternoon / Good evening}, {name}! How is your shoulder today?"
+  fr: "{Bonjour / Bonjour / Bonsoir}, {name} ! Comment va votre épaule aujourd'hui ?"
+R2.01:
+  moment: Studio calibration done
+  anim: cheer
+  en: "All set! Lift whenever you're ready, pause at your top, then come back down."
+  fr: "C'est prêt ! Levez quand vous voulez, marquez une pause en haut, puis redescendez."
+R2.02:
+  moment: Studio, rising
+  anim: mirror
+  en: "Nice and slow, only as high as feels comfortable."
+  fr: "Tout doucement, seulement jusqu'où c'est confortable."
+R2.03:
+  moment: Studio, holding at the top
+  anim: mirror
+  en: "Hold it there, nice and still."
+  fr: "Restez là, bien immobile."
+R2.04:
+  moment: Studio, peak recorded
+  anim: nod
+  en: "Got it! Now lower your arm slowly."
+  fr: "C'est noté ! Redescendez le bras doucement."
+R2.05:
+  moment: Studio, ready at rest
+  anim: idle
+  en: "Whenever you're ready, gently raise your arm."
+  fr: "Quand vous voulez, levez doucement le bras."
+R3.01:
+  moment: Studio, first movement counted, one left
+  anim: cheer
+  en: "That's one! Just one more."
+  fr: "Et d'une ! Encore une seule."
+R3.02:
+  moment: Studio, first movement counted, one left (variant)
+  anim: cheer
+  en: "Lovely. One more and this exercise is done."
+  fr: "Très bien. Encore une et cet exercice est terminé."
+R3.03:
+  moment: Studio, both movements of an exercise counted
+  anim: cheer
+  en: "Both done, great work! Take a breath before the next one."
+  fr: "Les deux sont faites, bravo ! Respirez un peu avant la suite."
+R3.04:
+  moment: Studio, the whole session is finished (summary)
+  anim: cheer
+  en: "That's the whole session. Thank you, {name}!"
+  fr: "La séance est terminée. Merci, {name} !"
+R3.05:
+  moment: Studio, rest day chosen because of high pain
+  anim: calm
+  en: "Good call. Rest your shoulder today, and come back when it feels calmer."
+  fr: "Bonne décision. Reposez votre épaule aujourd'hui et revenez quand elle sera plus calme."
+R4.01:
+  moment: Studio, calibration has not finished after a while
+  anim: calm
+  en: "Take your time. Sit a little further back so I see your shoulders and elbow."
+  fr: "Prenez votre temps. Reculez un peu pour que je voie vos épaules et votre coude."
+  forward:
+    en: "Take your time. Turn side-on so I can see your shoulder and elbow."
+    fr: "Prenez votre temps. Mettez-vous de profil, épaule et coude bien visibles."
+R4.02:
+  moment: Studio, resting quietly for a while between movements
+  anim: idle
+  en: "No rush. Lift again whenever you feel ready."
+  fr: "Rien ne presse. Levez à nouveau dès que vous le souhaitez."
+R5.01:
+  moment: Studio, a movement went up and straight down without a pause at the top (not counted)
+  anim: calm
+  en: "Almost! Pause a moment at the top, then lower slowly."
+  fr: "Presque ! Marquez une petite pause en haut, puis redescendez doucement."
+R5.02:
+  moment: Studio, several movements in a row without the pause at the top (not counted)
+  anim: demo
+  en: "Lift, stay still for one second at the top, then lower gently."
+  fr: "Levez, restez immobile une seconde en haut, puis redescendez doucement."
+R0.01:
+  moment: Sign-in page, someone opens the app (once a visit)
+  anim: wave
+  en: "Hi, I'm Willy! I'll guide you through today's session. Type your code, or tap First time here."
+  fr: "Bonjour, je suis Willy ! Je vous accompagne pendant la séance. Entrez votre code, ou touchez Première fois."
+R0.02:
+  moment: Sign-in page, the visitor opens the first-time form
+  anim: nod
+  en: "Nice to meet you! Just a few questions so I can set things up for you."
+  fr: "Ravi de vous rencontrer ! Quelques questions pour que je prépare tout pour vous."
+R0.03:
+  moment: The new profile is created and its personal code is shown
+  anim: cheer
+  en: "Welcome aboard! This is your personal code. Write it down so you can come back."
+  fr: "Bienvenue ! Voici votre code personnel. Notez-le pour revenir la prochaine fois."
+R0.04:
+  moment: Both exercises are done, the last pain question is shown
+  anim: nod
+  en: "Both exercises done, well done! How does your shoulder feel now?"
+  fr: "Les deux exercices sont faits, bravo ! Comment va votre épaule maintenant ?"
+R5.03:
+  moment: Studio, a movement too small to count (under 15 degrees above the resting arm)
+  anim: calm
+  en: "I barely saw that one. Lift a little more, whenever you're ready."
+  fr: "Je l'ai à peine vu. Levez un peu plus, quand vous voulez."

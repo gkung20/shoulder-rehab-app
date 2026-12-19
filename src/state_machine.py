@@ -48,6 +48,11 @@ class RepetitionMetrics:
     elbow_measured: bool = True
 
 
+MIN_EXCURSION_DEG = 15.0   # a repetition moves the arm at least this far above its own rest
+SETTLE_SEC = .8            # still this long near rest = back at rest
+SETTLE_RANGE_DEG = 3.0
+
+
 class RepetitionStateMachine:
     """Hysteresis counts attempts; timing uses only observed, valid frame intervals."""
 
@@ -63,6 +68,11 @@ class RepetitionStateMachine:
         self.min_hold_time_sec = min_hold_time_sec
         self.arm = arm
         self.progressive_rom = progressive_rom
+        # The patient's own resting angle (progressive ROM): set by calibration, then followed.
+        # A wider body can rest the arm well away from the trunk, so "back at rest" is measured
+        # from it, and a movement that settles still near it ends the repetition (settled_rest).
+        self.resting_deg = None
+        self.settled_rest = None
         # Measures the camera view cannot see at all (side-on: "derive 3D"): never counted missing.
         self.unmeasured = frozenset()
         self.completed_reps = []
@@ -83,6 +93,7 @@ class RepetitionStateMachine:
         self._last_timestamp = None
         self._last_angle = None
         self._current_peak_angle = 0.0
+        self._hold_level = 0.0  # angle at which the current hold started (progressive ROM)
         self._max_lean = 0.0
         self._max_shrug = 0.0
         self._min_elbow = 180.0
@@ -91,6 +102,7 @@ class RepetitionStateMachine:
         self._trajectory_times = []
         self._trajectory_angles = []
         self._recent_angles = []
+        self._still_window = []
         self._missing = set()
 
     def reset_all(self):
@@ -134,7 +146,13 @@ class RepetitionStateMachine:
                 timed_phase = ExercisePhase.LOWERING
             # Hysteresis controls state transitions, but only sustained hold earns hold time.
             if phase == ExercisePhase.HOLD:
-                if self.progressive_rom:
+                if self.progressive_rom and current_angle > self._hold_level + 6.0:
+                    # A pause on the way up, not the top: the climb goes on, and only the
+                    # hold at the top counts.
+                    self.current_phase = ExercisePhase.RISING
+                    timed_phase = ExercisePhase.RISING
+                    self._durations[ExercisePhase.HOLD] = 0.0
+                elif self.progressive_rom:
                     in_hold_band = (
                         self._last_angle is not None and
                         current_angle >= self._current_peak_angle - 6.0 and
@@ -174,7 +192,14 @@ class RepetitionStateMachine:
         while len(self._recent_angles) > 2 and timestamp_sec - self._recent_angles[0][0] > hold_window + 0.15:
             self._recent_angles.pop(0)
 
+        self._still_window.append((timestamp_sec, current_angle))
+        while len(self._still_window) > 2 and timestamp_sec - self._still_window[0][0] > SETTLE_SEC:
+            self._still_window.pop(0)
+
         if current_angle <= self.rest_threshold_deg:
+            return self._complete()
+        if self._settled_low(timestamp_sec, current_angle):
+            self.settled_rest = current_angle
             return self._complete()
         if self.progressive_rom:
             # Progressive free-ROM rehab: holding steady at any pain-free peak marks the patient's max.
@@ -183,11 +208,13 @@ class RepetitionStateMachine:
                 angles_win = [a for _, a in self._recent_angles]
                 if span >= hold_window and (max(angles_win) - min(angles_win)) <= 5.5 and current_angle >= self._current_peak_angle - 5.5:
                     self.current_phase = ExercisePhase.HOLD
+                    self._hold_level = current_angle
                     self._durations[ExercisePhase.HOLD] = max(self._durations[ExercisePhase.HOLD], self.min_hold_time_sec)
             elif self.current_phase == ExercisePhase.HOLD and current_angle < self._current_peak_angle - 6.0:
                 self.current_phase = ExercisePhase.LOWERING
             elif self.current_phase == ExercisePhase.LOWERING and current_angle >= self._current_peak_angle - 4.0:
                 self.current_phase = ExercisePhase.HOLD
+                self._hold_level = current_angle
         else:
             if self.current_phase == ExercisePhase.RISING and current_angle >= self.target_min_deg:
                 self.current_phase = ExercisePhase.HOLD
@@ -196,6 +223,20 @@ class RepetitionStateMachine:
             elif self.current_phase == ExercisePhase.LOWERING and current_angle >= self.target_min_deg:
                 self.current_phase = ExercisePhase.HOLD
         return None
+
+    def _settled_low(self, now, angle):
+        """Back down and still near the patient's rest, but above the rest threshold: the arm
+        has found a slightly higher resting place (soft tissue, armrest, a relaxed shoulder)."""
+        if not self.progressive_rom or self.resting_deg is None or self.current_phase != ExercisePhase.LOWERING:
+            return False
+        excursion = self._current_peak_angle - self.resting_deg
+        if excursion < MIN_EXCURSION_DEG or angle > self.resting_deg + max(8.0, .3 * excursion):
+            return False
+        window = self._still_window
+        if now - window[0][0] < SETTLE_SEC - .05:
+            return False
+        values = [a for _, a in window]
+        return max(values) - min(values) <= SETTLE_RANGE_DEG
 
     def _complete(self):
         self._rep_counter += 1

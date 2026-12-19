@@ -72,6 +72,10 @@ def create_app(controller: RehabController) -> Starlette:
     async def post_logout(_request):
         return JSONResponse(controller.logout())
 
+    async def post_willy_hello(request):
+        data = await request.json()
+        return JSONResponse(controller.willy_hello(str(data.get("page", ""))))
+
     async def post_pain_before(request):
         data = await request.json()
         return JSONResponse(controller.submit_pain_before(
@@ -176,6 +180,7 @@ def create_app(controller: RehabController) -> Starlette:
         Route("/api/auth/signup", post_signup, methods=["POST"]),
         Route("/api/auth/continue", post_continue, methods=["POST"]),
         Route("/api/auth/logout", post_logout, methods=["POST"]),
+        Route("/api/willy/hello", post_willy_hello, methods=["POST"]),
         Route("/api/pain/before", post_pain_before, methods=["POST"]),
         Route("/api/pain/rest", post_pain_rest, methods=["POST"]),
         Route("/api/pain/after", post_pain_after, methods=["POST"]),

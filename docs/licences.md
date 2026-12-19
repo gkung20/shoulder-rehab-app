@@ -135,6 +135,7 @@ in the repository: pip installs them. Regenerate this table with
 | MakeHuman's data (base mesh, targets, skeleton, weights) | Not in the repository: cloned only to re-render the frames | See the row above | CC0 1.0 | No | Yes |
 | `Male-low.OBJ` (and `body-2/male_body_files.zip`) | Marwane's Desktop, not in the repository | Downloaded; no licence found | Unknown | No | **B5** |
 | Rotation charts | `docs/img/rotation_sensitivity_*.png` | Made by `tools/rotation_sensitivity.py` | The team's | Yes | Once the team picks a licence |
+| Clinical web UI (`index.html`, `styles.css`, `app.js`) | `src/ui/` | The team's own code; at run time it loads Lucide 0.469.0 (ISC) and Chart.js 4.4.7 (MIT) from jsDelivr, nothing vendored | The team's; Lucide ISC; Chart.js MIT | Yes | Once the team picks a licence |
 
 ## Keeping this up to date
 

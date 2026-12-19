@@ -8,6 +8,11 @@ from src.geometry import (Point2D, PoseLandmarkIndex as I, are_landmarks_visible
     calculate_shoulder_reference_angle, calculate_distance_2d, calculate_trunk_lean, side_trunk_length)
 from src.cues import Cue, text as cue_text
 
+# A refused frame only restarts calibration once the problem has lasted this long: one frame of
+# low landmark visibility (very common on webcams) must not wipe 3 seconds of progress and make
+# the progress bar flash back to zero. A real problem (arm raised, patient gone) lasts longer.
+REJECT_GRACE_SEC = .35
+
 # Side-on (camera beside the patient), the shoulders overlap: the trunk length of the side seen
 # gives the scale instead, times the usual shoulder-width-to-trunk ratio, so the shrug threshold
 # keeps its meaning.
@@ -28,8 +33,11 @@ class CalibrationData:
 
 class CalibrationManager:
     def __init__(self, duration_sec=3.0, max_variance_ratio=0.05,
-                 min_visibility=0.6, rest_threshold_deg=25.0, max_lean_deg=10.0, view="front"):
+                 min_visibility=0.6, rest_threshold_deg=25.0, max_lean_deg=10.0, view="front",
+                 reject_grace_sec=REJECT_GRACE_SEC):
         self.view = view  # "front", or "side": the camera beside the patient (flexion)
+        self.reject_grace_sec = reject_grace_sec
+        self._bad_since: Optional[float] = None
         self.duration_sec = duration_sec
         self.max_variance_ratio = max_variance_ratio
         self.min_visibility = min_visibility
@@ -63,6 +71,7 @@ class CalibrationManager:
         self._now = timestamp_sec if self._explicit_clock else time.perf_counter()
         self._start_time = self._now
         self._samples.clear()
+        self._bad_since = None
         # Previous baselines must never survive a failed recalibration or arm switch.
         self.calibrated_data = CalibrationData(arm=arm)
         self._set(Cue.CAL_SHOW_SIDE_REST if self.view == "side" else Cue.CAL_SHOW_SHOULDERS_REST)
@@ -74,10 +83,21 @@ class CalibrationManager:
         elapsed = max(0.0, now - self._start_time)
         return min(1.0, elapsed / self.duration_sec), max(0.0, self.duration_sec - elapsed)
 
-    def _reject(self, code):
+    def _reject(self, code, hard=False):
+        """A frame that cannot be used. Brief glitches are skipped; a lasting problem restarts.
+
+        `hard`: restart at once (the samples themselves showed the patient moved)."""
+        if self._bad_since is None:
+            self._bad_since = self._now
+        if not hard and self._samples and self._now - self._bad_since < self.reject_grace_sec:
+            return False, self.status_message  # skip this frame, keep the progress and the message
         self._samples.clear()
         self._start_time = self._now
         return False, self._set(code)
+
+    def _accept(self, sample):
+        self._bad_since = None
+        self._samples.append(sample)
 
     def refuse(self, code, timestamp_sec=None):
         """A frame the processor could not use, for this reason (side-on: turned, wrong side...)."""
@@ -130,7 +150,7 @@ class CalibrationManager:
             return self._reject(Cue.CAL_LOWER_ARM)
         if lean is not None and lean > self.max_lean_deg:
             return self._reject(Cue.CAL_STRAIGHTEN)
-        self._samples.append((ear_dist, width, angle, lean))
+        self._accept((ear_dist, width, angle, lean))
         progress, remaining = self.get_progress()
         self._set(Cue.CAL_HOLD_STILL, remaining=remaining)
         if progress >= 1.0:
@@ -156,7 +176,7 @@ class CalibrationManager:
             return self._reject(Cue.CAL_LOWER_ARM)
         if lean is not None and lean > self.max_lean_deg:
             return self._reject(Cue.CAL_STRAIGHTEN)
-        self._samples.append((ear_dist, trunk * SIDE_SCALE, angle, lean))
+        self._accept((ear_dist, trunk * SIDE_SCALE, angle, lean))
         progress, remaining = self.get_progress()
         self._set(Cue.CAL_HOLD_STILL, remaining=remaining)
         if progress >= 1.0:
@@ -177,7 +197,7 @@ class CalibrationManager:
         if means[0] is not None and stds[0] / means[1] > self.max_variance_ratio:
             means[0] = None  # An unstable optional ear disables shrug; it cannot block startup.
         if (stds[1] / means[1] > self.max_variance_ratio or stds[2] > 3 or stds[3] > 3):
-            return self._reject(Cue.CAL_MOVED)
+            return self._reject(Cue.CAL_MOVED, hard=True)
         mode = "torso" if means[3] is not None else ("vertical" if self.view == "side" else "shoulders")
         angles = sorted(sample[2] for sample in self._samples if sample[2] is not None)
         median = angles[len(angles) // 2] if len(angles) % 2 else (sum(angles[len(angles) // 2 - 1:len(angles) // 2 + 1]) / 2 if angles else None)
