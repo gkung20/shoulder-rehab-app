@@ -391,4 +391,4 @@ longer waits for it. Run `python tools/benchmark.py` and `python app_live_cv.py 
   lines with a variable (names, counts, tips) and every French line are unchanged.
 - Slow speech (accessibility) skips the clips: a recording cannot be slowed.
 - The clips come from ElevenLabs' free plan: **test files, non-commercial** (licences.md B7).
-  Sections E1 to E9 are recorded the same way next; add each to `manifest.json`.
+  Sections E1 to E5 followed on 19 Dec (77 clips, voice Horatius again). **Still to record:** E5.20, E5.21 (the free credits ran out) and E6 to E9. Add each clip to `manifest.json`.
