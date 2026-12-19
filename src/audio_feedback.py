@@ -12,7 +12,7 @@ import time
 from src.lip_sync import LipTrack
 from src.rules_engine import FeedbackLevel, LiveFeedback, RepetitionEvaluation
 from src.speech import create_speech_backend
-from src.cues import SETUP as SETUP_CUES, code_of
+from src.cues import Cue, SETUP as SETUP_CUES, code_of
 from src.willy_lines import LANGUAGES, cue_line_id, result_line, shared_script
 
 LOGGER = logging.getLogger(__name__)
@@ -51,7 +51,18 @@ class _SpeechItem:
     result: bool = False
     language: str | None = None  # None: the coach's current language
     ttl: float | None = None     # seconds before a waiting sentence is dropped as stale
+    line: object = None          # optional Line shown in sync when playback begins
 
+
+_PER_REP_PHASE_CUES = frozenset({
+    Cue.RISE_SLOWLY,
+    Cue.ALMOST_TARGET,
+    Cue.HOLD_TARGET,
+    Cue.HOLD_DONE_LOWER,
+    Cue.CONTROL_DESCENT,
+    Cue.LOWER_A_LITTLE,
+})
+_PRIORITY_PHASE_CUES = frozenset({Cue.HOLD_TARGET, Cue.HOLD_DONE_LOWER})
 
 _UNAVAILABLE = {"fr": "Voix française indisponible : voir la console", "en": "English voice unavailable: see the console"}
 _LOADING = {"fr": "Chargement de la voix française…", "en": "Loading the English voice…"}
@@ -62,10 +73,14 @@ class AudioCoach:
                  repeat_cooldown_sec=40., backend="auto", voice="fr_FR-tom-medium",
                  length_scale=1.30, volume=.85, guidance_mode="essential",
                  warning_persistence_sec=1.5, announce_every_reps=5, willy_pitch=1.45,
-                 voice_en="en_US-ryan-medium", language="fr"):
+                 voice_en="en_US-ryan-medium", language="fr",
+                 edge_voice="fr-FR-EloiseNeural",
+                 edge_voice_en="en-US-AnaNeural"):
         self._lang_available = {}
         self.language = language if language in LANGUAGES else "fr"
         self.voice_en = voice_en
+        self.edge_voice = edge_voice
+        self.edge_voice_en = edge_voice_en
         self.script = shared_script()
         self.last_line = None      # Willy's latest line (src.willy_lines.Line), shown in his bubble
         self.last_line_at = float("-inf")
@@ -84,6 +99,7 @@ class AudioCoach:
         self._base_speed = (length_scale, speech_rate)  # the configured pace; slower speech scales it
         self._speed_version = 0
         self.speaking = False  # True while a sentence plays: Willy moves his mouth
+        self._processing = False  # True while a queued line is being fetched or spoken
         self._lip = None       # the line playing, with its loudness (src.lip_sync.LipTrack)
         self._setup_announced = False
         self._warning_text = None
@@ -96,6 +112,8 @@ class AudioCoach:
         self._playback_cancel = threading.Event()
         self._last_speech_time = float("-inf")
         self._last_spoken_cues = OrderedDict()
+        self._rep_cue_keys = set()
+        self._was_in_setup = False
         self._lock = threading.Lock()
         self._thread = None
         self._closed = False
@@ -134,6 +152,7 @@ class AudioCoach:
 
     def _lip_started(self, envelope):
         self._lip = LipTrack(envelope)
+        self.speaking = True
 
     def mouth(self, now=None):
         """Willy's mouth now: False when silent, the shape matching the voice's loudness while a
@@ -145,16 +164,38 @@ class AudioCoach:
 
     @property
     def busy(self):
-        """True while Willy is talking or has a sentence waiting."""
-        return bool(self.speaking) or not self._queue.empty()
+        """True while Willy is preparing, talking, or has a sentence waiting."""
+        return bool(self.speaking or self._processing) or not self._queue.empty()
 
     def _make_backend(self):
         return self._backend_for(self.language)
 
     def _backend_for(self, language):
+        kwargs = {"willy_pitch": self.willy_pitch, "language": language}
+        if self.backend == "edge":
+            kwargs["edge_voice"] = self.edge_voice_en if language == "en" else self.edge_voice
         return create_speech_backend(self.backend, self.voice_en if language == "en" else self.voice,
-                                     self.length_scale, self.volume, self.speech_rate,
-                                     willy_pitch=self.willy_pitch, language=language)
+                                     self.length_scale, self.volume, self.speech_rate, **kwargs)
+
+    def _startup_lines(self, language):
+        """Immediate opening and coaching lines to pre-warm in the background."""
+        ids = ("S1.01", "S1.02", "S1.03", "E1.01", "E1.04", "E1.05", "E3.01", "E4.01")
+        lines = []
+        for line_id in ids:
+            if line_id in self.script:
+                try:
+                    lines.append(self.script.text(line_id, language))
+                except KeyError:
+                    continue
+        return lines
+
+    def _prefetch_for(self, engine, language):
+        prefetch = getattr(engine, "prefetch", None)
+        if callable(prefetch):
+            try:
+                prefetch(self._startup_lines(language), busy_check=lambda: self.busy)
+            except TypeError:
+                prefetch(self._startup_lines(language))
 
     def _start_worker(self):
         self._stop_event.clear()
@@ -179,6 +220,7 @@ class AudioCoach:
         self._lang_available[language] = True
         if language == self.language:
             self.status_message = engine.label
+        self._prefetch_for(engine, language)
         return engine
 
     def _worker_loop(self):
@@ -189,13 +231,15 @@ class AudioCoach:
             engines[language] = engine
             self._lang_available[language] = True
             self.status_message = engine.label
+            self._prefetch_for(engine, language)
             while not self._stop_event.is_set():
                 try:
                     item = self._queue.get(timeout=.15)
                 except queue.Empty:
                     continue
+                self._processing = True
                 try:
-                    ttl = item.ttl if item.ttl is not None else (8. if item.result else 4.)
+                    ttl = item.ttl if item.ttl is not None else (15. if item.result else 4.)
                     if time.monotonic() - item.created_at > ttl:
                         continue
                     with self._lock:
@@ -208,15 +252,22 @@ class AudioCoach:
                     if getattr(engine, "_speed_version", 0) != self._speed_version and hasattr(engine, "set_speed"):
                         engine.set_speed(self.length_scale, self.speech_rate)  # slower speech changed
                         engine._speed_version = self._speed_version
-                    self.speaking = True
                     try:
                         if _accepts_on_start(engine):
-                            engine.say(item.text, self._playback_cancel, on_start=self._lip_started)
+                            def _on_start(envelope, line=item.line):
+                                if line is not None:
+                                    self.last_line, self.last_line_at = line, time.monotonic()
+                                self._lip_started(envelope)
+                            engine.say(item.text, self._playback_cancel, on_start=_on_start)
                         else:
+                            if item.line is not None:
+                                self.last_line, self.last_line_at = item.line, time.monotonic()
+                            self.speaking = True
                             engine.say(item.text, self._playback_cancel)
                     finally:
                         self.speaking, self._lip = False, None
                 finally:
+                    self._processing = False
                     self._queue.task_done()
         except Exception as error:
             self.available = False
@@ -276,7 +327,7 @@ class AudioCoach:
                 return False
             if not self._admit(text, force, now):
                 return False
-            if line is not None:
+            if line is not None and (not audible or self._thread is None):
                 self.last_line, self.last_line_at = line, now
             if not audible:
                 return False
@@ -284,7 +335,7 @@ class AudioCoach:
                 self._playback_cancel.set()  # Stop an obsolete instruction for a correction/result.
             # New phases replace old queued instructions; keep at most one pending result.
             self._clear_pending(keep_result=not force)
-            self._queue.put_nowait(_SpeechItem(text, now, result=force))
+            self._queue.put_nowait(_SpeechItem(text, now, result=force, line=line))
             return True
 
     def say(self, text, language=None, interrupt=True, ttl=20.):
@@ -321,6 +372,7 @@ class AudioCoach:
         if feedback is None:
             return False
         line = self._cue_line(feedback)
+        code = code_of(feedback)
         if self.guidance_mode == "essential":
             text = line.text if line is not None else spoken_french(feedback.message)
             now = time.monotonic()
@@ -334,7 +386,7 @@ class AudioCoach:
                 return self.speak(feedback.message, priority=True, line=line)
             self._warning_text = self._warning_since = None
             # One setup instruction per session. Exercise phases stay on screen.
-            setup = code_of(feedback) in SETUP_CUES
+            setup = code in SETUP_CUES
             if self._setup_announced or not setup:
                 return False
             setup_line = self.script.line("E3.01", self.language)
@@ -342,13 +394,35 @@ class AudioCoach:
             if accepted or self.last_line is setup_line:
                 self._setup_announced = True
             return accepted
+        just_finished_setup = self._was_in_setup and code == Cue.READY_RAISE
+        if code in SETUP_CUES:
+            self._was_in_setup = True
+        elif code is not None and not just_finished_setup:
+            self._was_in_setup = False
+        priority = (feedback.level == FeedbackLevel.WARNING
+                    or code in _PRIORITY_PHASE_CUES
+                    or just_finished_setup)
+        with self._lock:
+            before = set(self._last_spoken_cues) if code in _PER_REP_PHASE_CUES else None
         if line is None:
             if self.language != "fr":
                 return False
-            return self.speak(feedback.message, priority=feedback.level == FeedbackLevel.WARNING)
-        return self.speak(None, priority=feedback.level == FeedbackLevel.WARNING, line=line)
+            accepted = self.speak(feedback.message, priority=priority)
+        else:
+            accepted = self.speak(None, priority=priority, line=line)
+        if accepted:
+            if just_finished_setup:
+                self._was_in_setup = False
+            if before is not None:
+                with self._lock:
+                    self._rep_cue_keys.update(set(self._last_spoken_cues) - before)
+        return accepted
 
     def speak_evaluation(self, result: RepetitionEvaluation):
+        with self._lock:
+            for key in self._rep_cue_keys:
+                self._last_spoken_cues.pop(key, None)
+            self._rep_cue_keys.clear()
         line = result_line(self.script, result, self.language)
         if self.guidance_mode == "essential":
             if result.rep_index % self.announce_every_reps:

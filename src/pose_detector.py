@@ -37,8 +37,8 @@ class PoseDetector:
     def __init__(
         self,
         model_path: Optional[Path] = None,
-        min_detection_confidence: float = 0.5,
-        min_tracking_confidence: float = 0.5,
+        min_detection_confidence: float = 0.45,
+        min_tracking_confidence: float = 0.45,
         running_mode: vision.RunningMode = vision.RunningMode.VIDEO,
         model_variant: str = "full",
         num_poses: int = 1,
@@ -99,8 +99,16 @@ class PoseDetector:
         if frame_bgr is None or frame_bgr.size == 0:
             return None
 
+        # Mild contrast boost on dim webcams helps side-profile detection without changing UI output.
+        src_bgr = frame_bgr
+        if float(frame_bgr[::8, ::8].mean()) < 85.0:
+            ycrcb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2YCrCb)
+            clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+            ycrcb[:, :, 0] = clahe.apply(ycrcb[:, :, 0])
+            src_bgr = cv2.cvtColor(ycrcb, cv2.COLOR_YCrCb2BGR)
+
         # MediaPipe expects RGB format
-        frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+        frame_rgb = cv2.cvtColor(src_bgr, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame_rgb)
 
         if self.running_mode == vision.RunningMode.VIDEO:

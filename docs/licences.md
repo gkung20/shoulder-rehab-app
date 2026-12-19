@@ -51,6 +51,7 @@ in the repository: pip installs them. Regenerate this table with
 | [comtypes](https://github.com/enthought/comtypes) | 1.4.17 | MIT | Yes, keeping its licence notice |
 | [contourpy](https://github.com/contourpy/contourpy) | 1.4.0 | BSD-3-Clause | Yes, keeping its licence notice |
 | [cycler](https://matplotlib.org/cycler/) | 0.12.1 | BSD License | Yes, keeping its licence notice |
+| **[edge-tts](https://github.com/rany2/edge-tts)** | 7.4.2 | LGPL-3.0-only AND MIT | Yes, keeping its licence notice (calls Microsoft online TTS service) |
 | [flatbuffers](https://github.com/google/flatbuffers) | 25.12.19 | Apache Software License | Yes, keeping its licence notice |
 | [fonttools](http://github.com/fonttools/fonttools) | 4.68.0 | MIT | Yes, keeping its licence notice |
 | [h11](https://github.com/python-hyper/h11) | 0.16.0 | MIT License | Yes, keeping its licence notice |
@@ -62,6 +63,7 @@ in the repository: pip installs them. Regenerate this table with
 | [kiwisolver](https://github.com/nucleic/kiwi) | 1.5.1 | BSD License | Yes, keeping its licence notice |
 | **[matplotlib](https://github.com/matplotlib/matplotlib)** | 3.11.2 | Python Software Foundation License | Yes, keeping its licence notice |
 | **[mediapipe](https://github.com/google/mediapipe)** | 1.2.0 | Apache Software License | Yes, keeping its licence notice |
+| **[miniaudio](https://github.com/irmen/pyminiaudio)** | 1.73 | MIT | Yes, keeping its licence notice |
 | [narwhals](https://github.com/narwhals-dev/narwhals) | 2.28.0 | MIT | Yes, keeping its licence notice |
 | **[numpy](https://numpy.org)** | 2.5.4 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Yes, keeping its licence notice |
 | [onnxruntime](https://onnxruntime.ai) | 1.31.1 | MIT License | Yes, keeping its licence notice |
@@ -84,6 +86,7 @@ in the repository: pip installs them. Regenerate this table with
 | [python-dateutil](https://github.com/dateutil/dateutil) | 4.0.0 | BSD-3-Clause | Yes, keeping its licence notice |
 | [python-multipart](https://github.com/Kludex/python-multipart) | 0.0.33 | Apache-2.0 | Yes, keeping its licence notice |
 | **[pyttsx3](https://github.com/nateshmbhat/pyttsx3)** | 2.99 | MPL-2.0 | Yes; its own files stay MPL-2.0 if changed |
+| **[pywebview](https://pywebview.flowrl.com/)** | 6.2.1 | BSD-3-Clause | Yes, keeping its licence notice |
 | [pywin32](https://github.com/mhammond/pywin32) | 312 | Python Software Foundation License | Yes, keeping its licence notice |
 | [referencing](https://github.com/python-jsonschema/referencing) | 0.37.0 | MIT | Yes, keeping its licence notice |
 | **[reportlab](https://www.reportlab.com/)** | 5.1.0 | BSD License | Yes, keeping its licence notice |

@@ -14,10 +14,10 @@ from uuid import uuid4
 from src.calibration import CalibrationManager
 from src.config import ExerciseConfig
 from src.geometry import (
-    PoseLandmarkIndex as I, are_landmarks_visible, to_measurement_space,
+    Point2D, PoseLandmarkIndex as I, are_landmarks_visible, to_measurement_space,
     calculate_abduction_angle, calculate_elbow_angle, calculate_trunk_lean,
     calculate_shoulder_shrug, calculate_anterior_drift_angle, calculate_distance_2d,
-    calculate_shoulder_reference_angle,
+    calculate_shoulder_reference_angle, side_trunk_length,
 )
 from src.cues import Cue
 from src.exercises import get_exercise
@@ -51,9 +51,11 @@ def repetition_log(evaluation):
         "angle_max_deg": round(m.peak_abduction_deg, 1),
         "montee_s": round(m.concentric_duration_sec, 2), "maintien_s": round(m.hold_duration_sec, 2),
         "descente_s": round(m.eccentric_duration_sec, 2),
-        "inclinaison_max_deg": None if "tronc" in m.missing_metrics else round(m.max_trunk_lean_deg, 1),
+        "inclinaison_max_deg": (None if "tronc" in m.missing_metrics or m.angle_reference == "vertical"
+                                else round(m.max_trunk_lean_deg, 1)),
         "haussement_max_pct": None if "epaule" in m.missing_metrics else round(m.max_shrug_ratio * 100, 1),
-        "coude_min_deg": None if "coude" in m.missing_metrics else round(m.min_elbow_angle_deg, 1),
+        "coude_min_deg": (None if "coude" in m.missing_metrics or not getattr(m, "elbow_measured", True)
+                          else round(m.min_elbow_angle_deg, 1)),
         "derive_max_deg": (None if "derive 3D" in m.missing_metrics or m.max_drift_deg is None
                            else round(m.max_drift_deg, 1)),
         "fluidite_pct": m.fluidity_score_pct,
@@ -83,9 +85,9 @@ SIDES = {"left": (I.LEFT_SHOULDER, I.LEFT_HIP, I.LEFT_ELBOW, I.LEFT_WRIST, I.LEF
          "right": (I.RIGHT_SHOULDER, I.RIGHT_HIP, I.RIGHT_ELBOW, I.RIGHT_WRIST, I.RIGHT_EAR)}
 # Compensation measures, and their label when missing.
 MEASURES = (("lean", "tronc"), ("shrug", "epaule"), ("elbow", "coude"), ("drift", "derive 3D"))
-# Side-on, the two shoulders nearly overlap: their distance stays under this share of the trunk
-# length (facing the camera it is about three quarters of it).
-SIDE_ON_MAX_RATIO = .45
+# Side-on, the two shoulders nearly overlap; 0.65 allows natural glancing toward the screen
+# and broader torso profiles while still rejecting frontal poses (~0.75).
+SIDE_ON_MAX_RATIO = .65
 
 
 def nearest_camera(landmarks, world_landmarks, shoulder, other):
@@ -101,23 +103,30 @@ def nearest_camera(landmarks, world_landmarks, shoulder, other):
 def side_check(landmarks, world_landmarks, width, height, arm, min_visibility):
     """Side-on view (flexion): (problem cue or None, side seen, elbow seen) for the `arm` that should
     be nearest the camera. Problems: SIDE_ON (facing the camera), WRONG_SIDE (the other arm nearest
-    it), SHOW_SIDE (its shoulder and hip not both seen)."""
+    it), SHOW_SIDE (shoulder and upper body/hip not seen). Works both standing and seated."""
     pts = to_measurement_space(landmarks, width, height)
-    sh, hip, el = SIDES[arm][:3]
-    far_sh, far_hip = SIDES["left" if arm == "right" else "right"][:2]
+    sh, _, el = SIDES[arm][:3]
+    far_arm = "left" if arm == "right" else "right"
+    far_sh = SIDES[far_arm][0]
 
     def visible(indices):
         return (are_landmarks_visible([pts[i] for i in indices], min_visibility)
                 and all(0 <= landmarks[i].x <= 1 and 0 <= landmarks[i].y <= 1 for i in indices))
 
-    side_ok = visible((sh, hip)) and calculate_distance_2d(pts[sh], pts[hip]) > .1
+    trunk, _ = side_trunk_length(pts, arm, min_visibility, raw_landmarks=landmarks)
+    far_trunk, _ = side_trunk_length(pts, far_arm, min_visibility, raw_landmarks=landmarks)
+    side_ok = trunk is not None
     elbow_ok = visible((sh, el)) and calculate_distance_2d(pts[sh], pts[el]) > .02
-    # Which side the camera sees: the expected one, or (that one hidden behind the body) the other.
-    seen = ((sh, hip) if side_ok else (far_sh, far_hip)
-            if visible((far_sh, far_hip)) and calculate_distance_2d(pts[far_sh], pts[far_hip]) > .1 else None)
-    if seen is None:
+    seen_trunk = trunk if side_ok else far_trunk
+    if seen_trunk is None:
         return Cue.SHOW_SIDE, side_ok, elbow_ok
-    if calculate_distance_2d(pts[I.LEFT_SHOULDER], pts[I.RIGHT_SHOULDER]) / calculate_distance_2d(*(pts[i] for i in seen)) > SIDE_ON_MAX_RATIO:
+    ratio = calculate_distance_2d(pts[I.LEFT_SHOULDER], pts[I.RIGHT_SHOULDER]) / seen_trunk
+    depth_turned = False
+    if world_landmarks and len(world_landmarks) >= 33:
+        w_sh, w_far = world_landmarks[sh], world_landmarks[far_sh]
+        if abs(w_sh.z - w_far.z) > .14 and ratio <= .72:
+            depth_turned = True
+    if ratio > SIDE_ON_MAX_RATIO and not depth_turned:
         return Cue.SIDE_ON, side_ok, elbow_ok          # facing the camera: the angle in the image would be wrong
     if not side_ok or not nearest_camera(landmarks, world_landmarks, sh, far_sh):
         return Cue.WRONG_SIDE, side_ok, elbow_ok       # the other arm is the one the camera sees
@@ -164,12 +173,16 @@ def shoulder_line_tilt(left, right):
 
 
 class SessionProcessor:
-    def __init__(self, config=None, arm="right", rules_engine=None, exercise=None, plan=None):
+    def __init__(self, config=None, arm="right", rules_engine=None, exercise=None, plan=None,
+                 progressive_rom=False):
         """`exercise` (src.exercises.Exercise, default: abduction) and then the patient's `plan`
         (src.user_profile.Plan) may override the movement thresholds of `config`; everything
         below reads the effective `self.config`."""
         self.exercise = exercise or get_exercise()
         self.plan = plan
+        self.progressive_rom = progressive_rom
+        self.previous_best_deg = None
+        self.session_best_deg = 0.0
         self._base_config = config or ExerciseConfig.from_yaml()
         self.config = self.exercise.apply(self._base_config)
         if plan is not None:
@@ -179,15 +192,17 @@ class SessionProcessor:
         self.arm = "both" if self.exercise.both_arms else arm if arm in ("left", "right") else "right"
         self.side_view = self.exercise.side_view
         self._hip_assumed = False
-        self.rules_engine = rules_engine or RulesEngine(self.config)
+        self.rules_engine = rules_engine or RulesEngine(self.config, progressive_rom=progressive_rom)
         self.rules_engine.config = self.config
+        self.rules_engine.progressive_rom = progressive_rom
         self.session_id = uuid4().hex
         self.started_at = datetime.now(timezone.utc).isoformat()
         self.smoother = MultiMetricSmoother(self.config.filtering.ema_alpha)
-        # Calibration accepts a resting arm a little raised (a stiff shoulder's own rest), but not an
-        # arm clearly raised toward the target; the rest and rise thresholds then follow (Phase 2.3).
+        # Calibration accepts a resting arm a little raised (stiff shoulder or wider torso profile),
+        # then rest and rise thresholds adapt cleanly from the calibrated rest pose.
         self._planned_abduction = self.config.abduction
-        ceiling = max(self.config.abduction.rest_threshold_deg, self.config.abduction.target_min_deg - CALIBRATION_MARGIN_DEG)
+        ceiling = max(45.0 if progressive_rom else 0.0, self.config.abduction.rest_threshold_deg,
+                      self.config.abduction.target_min_deg - CALIBRATION_MARGIN_DEG)
         self.calibrator = CalibrationManager(
             self.config.calibration.duration_sec, self.config.calibration.max_variance_ratio,
             self.config.filtering.min_landmark_visibility, ceiling,
@@ -197,9 +212,11 @@ class SessionProcessor:
         self._facing_baseline = None   # shoulder width / torso height at calibration (face check)
         self.rest_warning = False      # resting too close to the target: the plan's values were kept
         self.calibrations_done = 0
+        self._last_valid_raw = None
         a = self.config.abduction
         self.state_machine = RepetitionStateMachine(a.rest_threshold_deg, a.rising_start_deg,
-            a.target_min_deg, a.target_max_deg, self.config.timing.min_hold_time_sec, self.arm)
+            a.target_min_deg, a.target_max_deg, self.config.timing.min_hold_time_sec, self.arm,
+            progressive_rom=progressive_rom)
         if self.side_view:
             self.state_machine.unmeasured = frozenset({"derive 3D"})  # side-on, drift is not seen
         self.last_evaluation = None
@@ -243,19 +260,26 @@ class SessionProcessor:
             machine.rest_threshold_deg, machine.rising_start_deg = a.rest_threshold_deg, a.rising_start_deg
 
     def _adapt_rest(self, resting):
-        """Rest threshold = max(planned rest, resting + 8 deg); rise = rest + 7 deg, unless the
-        rise would come within 10 deg of the target: then the plan's values stay (rest_warning)."""
+        """Rest threshold = max(planned rest, resting + 8 deg); rise = rest + 7 deg.
+
+        In `progressive_rom` mode (post-accident / free-ROM), rests cleanly adapt down to 14 deg so
+        limited raises (~30 deg) trigger cleanly and wider body profiles (~28 deg rest) work too.
+        """
         planned = self._planned_abduction
         self.calibrations_done += 1
         resting = None if resting is None else round(resting, 1)
         self.resting_angle, self.rest_warning = resting, False
-        rest, rise = planned.rest_threshold_deg, planned.rising_start_deg
-        if resting is not None and resting + REST_MARGIN_DEG > planned.rest_threshold_deg:
-            candidate = resting + REST_MARGIN_DEG
-            if candidate + RISE_MARGIN_DEG > planned.target_min_deg - TARGET_GAP_DEG:
-                self.rest_warning = True
-            else:
-                rest, rise = candidate, candidate + RISE_MARGIN_DEG
+        if self.progressive_rom:
+            rest = min(50.0, max(14.0, (resting + 6.0) if resting is not None else 14.0))
+            rise = rest + 5.0
+        else:
+            rest, rise = planned.rest_threshold_deg, planned.rising_start_deg
+            if resting is not None and resting + REST_MARGIN_DEG > planned.rest_threshold_deg:
+                candidate = resting + REST_MARGIN_DEG
+                if candidate + RISE_MARGIN_DEG > planned.target_min_deg - TARGET_GAP_DEG:
+                    self.rest_warning = True
+                else:
+                    rest, rise = candidate, candidate + RISE_MARGIN_DEG
         abduction = replace(planned, rest_threshold_deg=rest, rising_start_deg=rise)
         if abduction != self.config.abduction:
             self.config = replace(self.config, abduction=abduction)
@@ -271,6 +295,7 @@ class SessionProcessor:
         self.state_machine.set_arm(self.arm)
         self.smoother.reset_all()
         self._last_valid_time = None
+        self._last_valid_raw = None
         self._need_rest = True
         self.last_evaluation = None
         self.calibrator.start(self.arm, timestamp_sec)
@@ -316,6 +341,7 @@ class SessionProcessor:
         frame = FrameAnalysis(now, landmarks or [], metrics={k: None for k in names})
         frame.world_landmarks=list(world_landmarks or [])
         if not landmarks or len(landmarks) < 33:
+            self._last_valid_raw = None
             if self.calibrator.is_calibrating:
                 self.calibrator.update(None, self.arm, now)
             self._pause(now)
@@ -347,6 +373,7 @@ class SessionProcessor:
         shoulders_ok = visible((I.LEFT_SHOULDER, I.RIGHT_SHOULDER)) and calculate_distance_2d(pts[I.LEFT_SHOULDER], pts[I.RIGHT_SHOULDER]) > .05
         elbow_ok = all(visible((SIDES[a][0], SIDES[a][2])) and calculate_distance_2d(pts[SIDES[a][0]], pts[SIDES[a][2]]) > .02
                        for a in arms)
+        ears_ok = all(visible((SIDES[a][4],)) for a in arms)
         torso_ok = visible(torso) and calculate_distance_2d(pts[sh], pts[hip]) > .1
         if self.calibrator.is_calibrating:
             # Invisible or off-screen optional landmarks must not be used as observations.
@@ -382,13 +409,15 @@ class SessionProcessor:
         angle_ok = len(angles) == len(arms)
         if len(elbows) == len(arms):
             raw["elbow"] = min(elbows)  # both arms: the more bent elbow
+        upper_body_ok = False
         if visible(torso) and math.hypot((pts[I.LEFT_SHOULDER].x + pts[I.RIGHT_SHOULDER].x - pts[I.LEFT_HIP].x - pts[I.RIGHT_HIP].x) / 2,
                 (pts[I.LEFT_SHOULDER].y + pts[I.RIGHT_SHOULDER].y - pts[I.LEFT_HIP].y - pts[I.RIGHT_HIP].y) / 2) > .1:
             raw["lean"] = calculate_trunk_lean(*(pts[i] for i in torso))
-        elif self.plan is not None and self.plan.seated and shoulders_ok:
-            # Seated, hips hidden by the chair or table: the shoulder line's tilt stands in for the
-            # trunk lean, minus a few degrees of natural tilt as the arm rises (Phase 4.4).
+        elif shoulders_ok and (ears_ok or (self.plan is not None and self.plan.seated)):
+            # Sitting / belly-up framing (hips below view): measure trunk lean from the shoulder line
+            # and do not require off-screen hips or 3D hip-plane drift.
             raw["lean"] = max(0., shoulder_line_tilt(pts[I.LEFT_SHOULDER], pts[I.RIGHT_SHOULDER]) - SEATED_TILT_ALLOWANCE_DEG)
+            upper_body_ok = elbow_ok
         if baseline.is_calibrated and baseline.baseline_ear_shoulder_dist is not None:
             shrugs = [calculate_shoulder_shrug(pts[SIDES[a][4]], pts[SIDES[a][0]], baseline.baseline_ear_shoulder_dist,
                                                baseline.baseline_shoulder_width)
@@ -422,7 +451,7 @@ class SessionProcessor:
         blocked = ("EPAULES PRETES" if shoulders_ok and not elbow_ok else "POSITION A AJUSTER",
                    Cue.FACE_CAMERA if turned and elbow_ok else
                    Cue.SHOULDERS_READY_SHOW_ELBOW if shoulders_ok and not elbow_ok else Cue.SHOW_SHOULDERS_AND_ELBOW)
-        return self._count(frame, raw, baseline, angle_ok, blocked, mode, now, dt, width, height)
+        return self._count(frame, raw, baseline, angle_ok, blocked, mode, now, dt, width, height, upper_body_ok=upper_body_ok)
 
     def _process_side(self, frame, landmarks, world_landmarks, pts, now, dt, width, height):
         """Flexion, the camera beside the patient (Phase 10.1): the arm nearest the camera, measured
@@ -435,6 +464,7 @@ class SessionProcessor:
                 and all(0 <= landmarks[i].x <= 1 and 0 <= landmarks[i].y <= 1 for i in indices))
 
         problem, side_ok, elbow_ok = side_check(landmarks, world_landmarks, width, height, self.arm, min_v)
+        trunk_len, hip_ok = side_trunk_length(pts, self.arm, min_v, raw_landmarks=landmarks)
         if problem == Cue.SHOW_SIDE:
             problem = None  # not a placement problem: the frame just lacks the side (blocked below)
         if self.calibrator.is_calibrating:
@@ -447,10 +477,18 @@ class SessionProcessor:
             if not self.calibrator.is_calibrating and self.calibrator.calibrated_data.is_calibrated:
                 self._adapt_rest(self.calibrator.calibrated_data.rest_angle_median_deg)
         baseline = self.calibrator.calibrated_data
-        frame.angle_reference = "torso"
+        if baseline.is_calibrated and baseline.reference_mode == "torso" and not hip_ok:
+            # One-way fallback: if hips vanish while seated/side-on, end unfinished rep cleanly and lock vertical.
+            self.finish()
+            self.smoother.reset_all()
+            baseline.reference_mode = "vertical"
+        mode = baseline.reference_mode if baseline.is_calibrated else ("torso" if hip_ok else ("vertical" if side_ok else "torso"))
+        use_hip = hip_ok and (mode == "torso" or not baseline.is_calibrated)
+        frame.angle_reference = mode
         raw = frame.metrics.copy()
-        if side_ok and elbow_ok and problem is None:
-            angle = calculate_abduction_angle(pts[sh], pts[hip], pts[el])  # trunk line and upper arm
+        if side_ok and elbow_ok and problem is None and trunk_len is not None:
+            ref_hip = pts[hip] if use_hip else Point2D(pts[sh].x, pts[sh].y + trunk_len, pts[sh].visibility)
+            angle = calculate_abduction_angle(pts[sh], ref_hip, pts[el])  # trunk or gravity vertical & upper arm
             nose = pts[I.NOSE]
             if (visible((I.NOSE,)) and abs(nose.x - pts[sh].x) > .02
                     and pts[el].y > pts[sh].y
@@ -459,14 +497,16 @@ class SessionProcessor:
             raw["abduction"] = angle
         if visible((sh, el, wr)) and calculate_distance_2d(pts[el], pts[wr]) > .02:
             raw["elbow"] = calculate_elbow_angle(pts[sh], pts[el], pts[wr])
-        if side_ok and not self._hip_assumed:
+        if use_hip and not self._hip_assumed:
             raw["lean"] = calculate_trunk_lean(pts[sh], pts[sh], pts[hip], pts[hip])  # forward or back
         if baseline.is_calibrated and baseline.baseline_ear_shoulder_dist is not None and visible((ear, sh)):
             raw["shrug"] = calculate_shoulder_shrug(pts[ear], pts[sh], baseline.baseline_ear_shoulder_dist,
                                                     baseline.baseline_shoulder_width)
+        upper_body_ok = side_ok and elbow_ok and not use_hip
         blocked = ("EPAULES PRETES" if side_ok and problem is None and not elbow_ok else "POSITION A AJUSTER",
                    problem or (Cue.SHOULDERS_READY_SHOW_ELBOW if side_ok else Cue.SHOW_SIDE))
-        result = self._count(frame, raw, baseline, raw["abduction"] is not None, blocked, "torso", now, dt, width, height)
+        result = self._count(frame, raw, baseline, raw["abduction"] is not None, blocked, mode, now, dt, width, height,
+                             upper_body_ok=upper_body_ok)
         self._log_side(result, now)
         return result
 
@@ -477,7 +517,7 @@ class SessionProcessor:
             self._side_logged, self._side_logged_at = state, now
             LOGGER.info("Vue de profil %.1fs : %s / %s | %s", now, frame.status, state[1], frame.diagnostic)
 
-    def _count(self, frame, raw, baseline, angle_ok, blocked, mode, now, dt, width, height):
+    def _count(self, frame, raw, baseline, angle_ok, blocked, mode, now, dt, width, height, upper_body_ok=False):
         """Smooth the measures, then wait for calibration and rest, then count (both views).
 
         `blocked` is the (status, cue) to show when the angle cannot be measured."""
@@ -498,12 +538,21 @@ class SessionProcessor:
             frame.cue = LiveFeedback(self.calibrator.status_message, FeedbackLevel.INFO, self.calibrator.status_code)
             return frame
         if not angle_ok:
-            frame.metrics["abduction"] = None
-            if self.arm == "both":
-                frame.metrics["abduction_left"] = frame.metrics["abduction_right"] = frame.metrics["asymmetry"] = None
-            self._pause(now)
-            frame.status, frame.cue = blocked[0], cue_feedback(blocked[1])
-            return frame
+            if (self.state_machine.current_phase != ExercisePhase.REST
+                    and self._last_valid_raw is not None
+                    and (now - self._last_valid_raw[0]) <= 0.20
+                    and blocked[1] not in (Cue.SIDE_ON, Cue.WRONG_SIDE, Cue.FACE_CAMERA)):
+                frame.metrics = self._last_valid_raw[1].copy()
+                angle_ok = frame.metrics.get("abduction") is not None
+            if not angle_ok:
+                frame.metrics["abduction"] = None
+                if self.arm == "both":
+                    frame.metrics["abduction_left"] = frame.metrics["abduction_right"] = frame.metrics["asymmetry"] = None
+                self._pause(now)
+                frame.status, frame.cue = blocked[0], cue_feedback(blocked[1])
+                return frame
+        else:
+            self._last_valid_raw = (now, frame.metrics.copy())
         self.frames_tracked += 1
         self._last_valid_time = now
         angle = frame.metrics["abduction"]
@@ -513,17 +562,28 @@ class SessionProcessor:
                 frame.cue = cue_feedback(Cue.LOWER_BEFORE_REP)
                 return frame
             self._need_rest = False
-        # Side-on, the arm's drift out of its plane is not seen at all: it is not a missing measure.
+        # Half-belly-up / sitting omits 3D hip drift, seated side-on omits hip lean, and wrist-free
+        # tracking omits elbow straightness ("coude") when the wrist leaves the webcam frame.
+        drift_unmeasured = self.side_view or (mode == "shoulders" and upper_body_ok)
+        unmeasured = {"derive 3D"} if drift_unmeasured else set()
+        if self.side_view and upper_body_ok:
+            unmeasured.add("tronc")
+        if frame.metrics["elbow"] is None:
+            unmeasured.add("coude")
+        if self.side_view and frame.metrics["shrug"] is None:
+            unmeasured.add("epaule")
+        self.state_machine.unmeasured = frozenset(unmeasured)
         missing = tuple(label for name, label in MEASURES
-                        if frame.metrics[name] is None and not (name == "drift" and self.side_view))
-        if mode == "shoulders":
+                        if frame.metrics[name] is None and label not in unmeasured)
+        if mode == "shoulders" and not upper_body_ok:
             missing += ("angle estime depuis les epaules",)
         frame.missing_metrics = missing
         m = frame.metrics
         rep = self.state_machine.update(angle, now, m["lean"], m["shrug"], m["elbow"], m["drift"], missing)
         frame.phase = self.state_machine.current_phase
         frame.hold_seconds = self.state_machine.hold_duration_sec
-        frame.status = "CADRAGE SERRE" if mode == "shoulders" else "SUIVI ACTIF" if not missing else "MESURES PARTIELLES"
+        frame.status = ("CADRAGE SERRE" if (mode == "shoulders" and not upper_body_ok)
+                        else "SUIVI ACTIF" if not missing else "MESURES PARTIELLES")
         frame.cue = self.rules_engine.evaluate_live_frame(angle, m["lean"], m["shrug"], m["elbow"], frame.phase, m["drift"])
         if self.arm == "both" and frame.phase != ExercisePhase.REST:
             gap = m["asymmetry"]
@@ -532,7 +592,7 @@ class SessionProcessor:
                 self._pair_peaks[a] = max(self._pair_peaks.get(a, 0.), m[f"abduction_{a}"])
             if gap > self.config.compensation.max_asymmetry_deg and frame.cue.level != FeedbackLevel.WARNING:
                 frame.cue = cue_feedback(Cue.ARMS_UNEVEN, FeedbackLevel.WARNING)
-        if frame.phase == ExercisePhase.HOLD and frame.hold_seconds >= self.config.timing.min_hold_time_sec and frame.cue.level != FeedbackLevel.WARNING:
+        if frame.phase == ExercisePhase.HOLD and frame.hold_seconds >= self.config.timing.min_hold_time_sec:
             frame.cue = cue_feedback(Cue.HOLD_DONE_LOWER)
         if rep and self.arm == "both":
             rep.peaks = {a: round(v, 1) for a, v in self._pair_peaks.items()}
@@ -552,4 +612,6 @@ class SessionProcessor:
                              "coude %.0f, tronc %.0f | %s", rep.rep_index, rep.peak_abduction_deg, rep.concentric_duration_sec,
                              rep.hold_duration_sec, rep.eccentric_duration_sec, rep.min_elbow_angle_deg, rep.max_trunk_lean_deg,
                              ", ".join(e.category for e in frame.new_evaluation.errors) or "conforme")
+            if rep.peak_abduction_deg is not None:
+                self.session_best_deg = max(self.session_best_deg, float(rep.peak_abduction_deg))
         return frame

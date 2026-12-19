@@ -17,8 +17,8 @@ COACH = {
     "normal": {"interval": 1., "cooldown": 1., "every_reps": None, "guidance": None},  # None: as configured
     "little": {"interval": 2., "cooldown": 2.5, "every_reps": 10, "guidance": "essential"},
 }
-# Seconds without movement before Willy asks "Still there?" (None: he doesn't ask).
-IDLE_AFTER = {"lots": 20., "normal": 30., "little": None}
+# Seconds without movement before Willy checks focus / readiness (None: he doesn't ask).
+IDLE_AFTER = {"lots": 45., "normal": 60., "little": None}
 # Everyday lines and the levels at which they play.
 EVERYDAY = {
     "E6.02": ("lots", "normal"),           # three spot-on movements in a row

@@ -47,7 +47,7 @@ EXPRESS_TOUR = ("safety", "arm", "camera", "start")
 
 # Tour actions that never reach the session controls.
 TOUR_ACTIONS = ("next", "back", "skip", "start_tour", "express_tour", "understand", "watch_again", "lang_en", "lang_fr",
-                "name_ok", "skip_name", "home_start")
+                "name_ok", "skip_name", "sex_male", "sex_female", "home_start")
 ALWAYS_ALLOWED = ("quit", "language")
 TRACKED = ("SUIVI ACTIF", "MESURES PARTIELLES", "CADRAGE SERRE")
 
@@ -335,8 +335,11 @@ class WillyDirector:
         elapsed = now - current.started
         reading = sum(reading_seconds(text) for text in current.texts)
         busy = getattr(self.audio, "busy", False) is True
+        speaking = getattr(self.audio, "speaking", False) is True
         if current.spoken:
-            return (elapsed > .8 and not busy) or elapsed > reading * 2.5 + 4.
+            if speaking:
+                return elapsed > reading * 4. + 15.
+            return (elapsed > .8 and not busy) or elapsed > reading * 3. + 8.
         return elapsed >= reading
 
     # ------------------------------------------------------------------ scenario engine
@@ -437,6 +440,10 @@ class WillyDirector:
         self._stage(stages, "safety", skipped)
         yield from self._safety()
         if skipped:
+            if self.profile.silhouette_body == "classic":
+                from src import silhouette
+                self.profile.silhouette_body = silhouette.use_body("makehuman-male")
+                self.profile.save()
             self._finish_tour()
             self.screen = "dashboard"
             self.current = None
@@ -446,6 +453,7 @@ class WillyDirector:
             if "arm" in stages:
                 self._stage(stages, "arm")
                 yield from self._arm_step()
+            yield from self._sex_step()
         else:
             self._stage(stages, "profile")
             yield from self._profile_setup()
@@ -526,6 +534,18 @@ class WillyDirector:
         self.say("S3.05", choice=0 if arm == "right" else 1)
         yield _Speech()
 
+    def _sex_step(self):
+        """Choose Male (Blue) or Female (Pink) guide silhouette during startup configuration."""
+        from src import silhouette
+        self.allowed = ()
+        self.want_silhouette = False
+        self.say("S3.11", buttons=[TourButton("sex_male", ui("sex_male", self.language), True),
+                                   TourButton("sex_female", ui("sex_female", self.language), True)])
+        choice = yield _Choice(("sex_male", "sex_female"))
+        chosen = "makehuman-male" if choice == "sex_male" else "makehuman-female"
+        self.profile.silhouette_body = silhouette.use_body(chosen)
+        self.profile.save()
+
     def _profile_setup(self):
         self.allowed = ()
         self.want_silhouette = False
@@ -543,6 +563,7 @@ class WillyDirector:
         self.say("S3.03", name=name)
         yield _Speech()
         yield from self._arm_step()
+        yield from self._sex_step()
         self.allowed = ()
         self.say("S3.07", buttons=self._next())
         yield _Choice(("next",))
@@ -792,9 +813,22 @@ class WillyDirector:
         self.allowed = None
         self.want_silhouette = None
         self.wants_tracking = False
+        self.wants_exercise_demo = False if hasattr(self, "wants_exercise_demo") else False
         if not self.profile.tour_done:
             self.profile.tour_done = True
             self.profile.save()
+
+    def leave_home(self):
+        """Exit Home / greeting flow cleanly so the Guided 3D Program can run on dashboard."""
+        self._gen = None
+        self._wait = None
+        self.in_tour = False
+        self.coaching = False
+        self.allowed = None
+        self.want_silhouette = None
+        self.wants_tracking = False
+        self.screen = "dashboard"
+        self.current = None
 
     # ------------------------------------------------------------------ everyday lines (Scenario 8, E6, E7)
     @property
@@ -821,11 +855,44 @@ class WillyDirector:
         if mode == "ready" and previous not in (None, "ready"):
             self._last_reps, self._correct_run, self._session_recorded = 0, 0, False
             self._set_rest = self._goal_reached = self.pain_rose = False
+            self._tight_warned_at = -99.
+            self._cal_announced = False
+            self._lost_since = None
+            self._lost_said_at = -99.
             self._stop_episode()
         if self._episode is not None:
             self._run_episode(now)
         if self.in_tour and not self.coaching:
             return
+        status = getattr(ctx.analysis, "status", "") if (mode == "running" and ctx.analysis is not None) else ""
+        phase = getattr(getattr(ctx.analysis, "phase", None), "name", "")
+        pending_eval = getattr(ctx.analysis, "new_evaluation", None) if mode == "running" else None
+        if (mode == "running" and not self.coaching
+                and reps == 0 and pending_eval is None
+                and status in ("SUIVI ACTIF", "CADRAGE SERRE", "MESURES PARTIELLES")
+                and not getattr(self, "_cal_announced", False)
+                and self._speech_done(now)):
+            self._cal_announced = True
+            if status == "CADRAGE SERRE":
+                self._tight_warned_at = now
+                self.say("E3.16", compact=True)
+            else:
+                self.say("E3.15", compact=True)
+        elif mode == "running" and not self.coaching and status == "CADRAGE SERRE" and phase in ("REST", ""):
+            last_tight = getattr(self, "_tight_warned_at", -99.)
+            if now - last_tight > 25. and self._speech_done(now):
+                self._tight_warned_at = now
+                self.say("E3.16", compact=True, interrupt=False)
+        if mode == "running" and not self.coaching and status in ("SUIVI PERDU", "POSITION A AJUSTER"):
+            if getattr(self, "_lost_since", None) is None:
+                self._lost_since = now
+            elif (now - self._lost_since > 4.5
+                  and now - getattr(self, "_lost_said_at", -99.) > 20.
+                  and self._speech_done(now)):
+                self._lost_said_at = now
+                self.say("E6.16", compact=True, interrupt=False)
+        else:
+            self._lost_since = None
         evaluation = getattr(ctx.analysis, "new_evaluation", None) if mode == "running" else None
         if evaluation is not None:
             self._idle_since, self._idle_said = now, False
@@ -849,9 +916,8 @@ class WillyDirector:
             self.say("S8.03", spotlight="main_button", compact=True)
         if mode != "paused":
             self._paused_at = None
-        # Still there? Once per quiet spell during a session.
-        phase = getattr(getattr(ctx.analysis, "phase", None), "name", "")
-        if mode == "running" and not self.coaching:
+        # Still there? Once per quiet spell during a tracked session.
+        if mode == "running" and not self.coaching and status != "CALIBRATION":
             if self._idle_since is None or phase not in ("REST", ""):
                 self._idle_since, self._idle_said = now, False
             elif (chattiness.IDLE_AFTER[self.chattiness] is not None and not self._idle_said
@@ -1004,7 +1070,8 @@ class WillyDirector:
                                                expires=now + reading_seconds(line.text) + 1.5)
                 if self.guide is not None:
                     self.guide.perform(line.anim, now)
-        if current is not None and current.expires is not None and now > current.expires and self._episode is None:
+        speaking = getattr(self.audio, "speaking", False) is True
+        if current is not None and current.expires is not None and now > current.expires and self._episode is None and not speaking:
             self.current = current = None
         overlay.bubble = list(current.texts) if current else []
         overlay.buttons = list(current.buttons) if current else []

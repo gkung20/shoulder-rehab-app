@@ -26,6 +26,8 @@ def test_the_express_tour_is_safety_the_arm_the_camera_and_start(tmp_path):
         elif h.line == "S3.04":
             assert d.overlay.progress == (2, 4)
             h.press("next")
+        elif h.line == "S3.11":
+            h.press("sex_male")
         elif h.line in ("S4.04", "S4.11"):
             assert d.overlay.progress == (3, 4)
             h.press("next")
