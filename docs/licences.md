@@ -93,14 +93,14 @@ in the repository: pip installs them. Regenerate this table with
 | [requests](https://github.com/psf/requests) | 2.34.2 | Apache Software License | Yes, keeping its licence notice |
 | [rpds-py](https://github.com/crate-py/rpds) | 2026.9.1 | MIT | Yes, keeping its licence notice |
 | **[sounddevice](https://pypi.org/project/sounddevice/)** | 0.5.6 | MIT | Yes, keeping its licence notice |
-| [starlette](https://github.com/Kludex/starlette) | 1.10.0 | BSD-3-Clause | Yes, keeping its licence notice |
+| **[starlette](https://github.com/Kludex/starlette)** | 1.10.0 | BSD-3-Clause | Yes, keeping its licence notice |
 | **[streamlit](https://github.com/streamlit/streamlit)** | 1.66.1 | Apache-2.0 | Yes, keeping its licence notice |
 | [typing_extensions](https://pypi.org/project/typing-extensions/) | 4.16.0 | PSF-2.0 | Yes, keeping its licence notice |
 | [tzdata](https://github.com/python/tzdata) | 2026.6 | Apache-2.0 | Yes, keeping its licence notice |
 | [urllib3](https://pypi.org/project/urllib3/) | 2.8.0 | MIT | Yes, keeping its licence notice |
-| [uvicorn](https://github.com/Kludex/uvicorn) | 0.54.0 | BSD-3-Clause | Yes, keeping its licence notice |
+| **[uvicorn](https://github.com/Kludex/uvicorn)** | 0.54.0 | BSD-3-Clause | Yes, keeping its licence notice |
 | [watchdog](https://github.com/gorakhargosh/watchdog/) | 6.0.0 | Apache Software License | Yes, keeping its licence notice |
-| [websockets](https://github.com/python-websockets/websockets) | 17.4 | BSD-3-Clause | Yes, keeping its licence notice |
+| **[websockets](https://github.com/python-websockets/websockets)** | 17.4 | BSD-3-Clause | Yes, keeping its licence notice |
 
 ## Models
 
@@ -137,6 +137,8 @@ in the repository: pip installs them. Regenerate this table with
 | MakeHuman's data (base mesh, targets, skeleton, weights) | Not in the repository: cloned only to re-render the frames | See the row above | CC0 1.0 | No | Yes |
 | `Male-low.OBJ` (and `body-2/male_body_files.zip`) | Marwane's Desktop, not in the repository | Downloaded; no licence found | Unknown | No | **B5** |
 | Rotation charts | `docs/img/rotation_sensitivity_*.png` | Made by `tools/rotation_sensitivity.py` | The team's | Yes | Once the team picks a licence |
+| Rehab Studio page (`--web`): `index.html`, `app.js`, `styles.css` | `src/ui` | The team's own code (Zakaria) | The team's, like the code (no licence chosen yet) | Yes | Once the team picks a licence |
+| Lucide icons ([lucide](https://github.com/lucide-icons/lucide) 0.469.0) and [Chart.js](https://github.com/chartjs/Chart.js) 4.4.7, used by `src/ui/index.html` | Loaded from the jsDelivr CDN when the studio page opens (not in the repository; needs the internet) | Lucide contributors; Chart.js contributors | Lucide: ISC; Chart.js: MIT | No (CDN) | Yes, keeping their licence notices if they are ever bundled |
 
 ## Keeping this up to date
 

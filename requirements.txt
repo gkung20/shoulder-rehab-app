@@ -19,5 +19,10 @@ reportlab>=4.0.0
 matplotlib>=3.8.0
 pillow>=10.1.0
 
+# Rehab Studio (python app_live_cv.py --web): local server and its WebSocket
+starlette>=0.46.0
+uvicorn>=0.30.0
+websockets>=12.0
+
 # Testing & Quality Assurance
 pytest>=7.4.0

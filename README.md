@@ -386,6 +386,14 @@ processeur et la même horloge de trames.
 # Temps de chaque étape à l'écran et dans timings.csv
 .\.env\Scripts\python.exe app_live_cv.py --debug
 
+# Amplitude progressive : le maximum du patient devient l'objectif (au lieu de la zone cible)
+.\.env\Scripts\python.exe app_live_cv.py --progressive
+
+# Rehab Studio (interface web : codes patients, bilan en 2 répétitions, amplitude progressive)
+# dans une fenêtre native (pywebview), ou dans le navigateur avec --browser
+.\.env\Scripts\python.exe app_live_cv.py --web
+.\.env\Scripts\python.exe app_live_cv.py --browser
+
 # Installation avec les versions de l'environnement Windows / Python 3.13 testé
 python -m pip install -r requirements.txt -c constraints-windows-py313.txt
 
