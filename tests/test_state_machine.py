@@ -172,3 +172,55 @@ def test_telemetry_captures_compensatory_extrema():
     assert pytest.approx(final_rep.max_shrug_ratio, abs=1e-3) == 0.18
     assert pytest.approx(final_rep.min_elbow_angle_deg, abs=1e-1) == 142.0
     assert pytest.approx(final_rep.max_drift_deg, abs=1e-1) == 28.5
+
+
+# ------------------------------------------------------------------ a gesture is not always a repetition
+
+def gesture(machine, peak, seconds, start=0.):
+    """Rest, a straight rise to `peak`, a straight descent, rest: the movement lasts `seconds`."""
+    steps = 20
+    frames = [(0., start), (0., start + .1)]
+    for i in range(1, steps + 1):
+        frames.append((peak * i / steps, start + .1 + seconds / 2 * i / steps))
+    for i in range(1, steps + 1):
+        frames.append((peak * (1 - i / steps), start + .1 + seconds / 2 + seconds / 2 * i / steps))
+    frames.append((0., start + seconds + .3))
+    done = [machine.update(angle, t) for angle, t in frames]
+    return [d for d in done if d]
+
+
+def test_a_small_wave_of_the_arm_is_not_a_repetition(caplog):
+    import logging
+    machine = RepetitionStateMachine()
+    with caplog.at_level(logging.INFO, logger="mouvement"):
+        assert gesture(machine, 40., 3.) == []  # crosses the rising threshold (32) and comes back
+    assert machine.rep_count == 0 and machine.ignored_gestures == 1
+    assert machine.current_phase == ExercisePhase.REST
+    assert "Geste ignore" in caplog.text and "pic 40" in caplog.text
+
+
+def test_a_flick_is_not_a_repetition_however_high_it_goes():
+    machine = RepetitionStateMachine()
+    assert gesture(machine, 85., .6) == []
+    assert machine.rep_count == 0 and machine.ignored_gestures == 1
+
+
+def test_a_patient_who_cannot_reach_the_target_still_counts_an_honest_attempt():
+    machine = RepetitionStateMachine()  # thresholds 25 / 32 / 80: a gesture needs to peak at 51 degrees
+    assert machine.min_attempt_peak_deg == pytest.approx(51.2)
+    reps = gesture(machine, 60., 3.)
+    assert len(reps) == 1 and not reps[0].target_reached  # counted, and judged "range too small" later
+    # The plan's own thresholds set the minimum: a stiff shoulder with a target of 50 counts 42 degrees.
+    stiff = RepetitionStateMachine(rest_threshold_deg=20., rising_start_deg=27., target_min_deg=50., target_max_deg=70.)
+    assert len(gesture(stiff, 42., 3.)) == 1
+
+
+def test_ignored_gestures_do_not_take_a_number():
+    machine = RepetitionStateMachine()
+    gesture(machine, 35., 3.)
+    gesture(machine, 85., .5, start=10.)
+    reps = gesture(machine, 90., 4., start=20.)
+    assert len(reps) == 1 and reps[0].rep_index == 1
+    assert machine.rep_count == 1 and machine.ignored_gestures == 2
+    machine.reset_all()
+    assert machine.ignored_gestures == 0

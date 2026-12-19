@@ -76,6 +76,7 @@ SEATED_TILT_ALLOWANCE_DEG = 5.  # seated: shoulder-line tilt allowed before it c
 
 # Landmarks of each arm: shoulder, hip, elbow, wrist, ear.
 LOGGER = logging.getLogger("mouvement.profil")  # under "mouvement": the journal file (src.app_log) takes it
+REPS_LOGGER = logging.getLogger("mouvement.reps")
 SIDE_LOG_EVERY_SEC = 2.  # side-on: how often the state is written to the log while it stays the same
 
 SIDES = {"left": (I.LEFT_SHOULDER, I.LEFT_HIP, I.LEFT_ELBOW, I.LEFT_WRIST, I.LEFT_EAR),
@@ -547,4 +548,8 @@ class SessionProcessor:
             rep.calibration_snapshot = {"calibration_id": self._calibration_id, **asdict(baseline)}
             frame.new_evaluation = self.rules_engine.evaluate_repetition(rep)
             self.last_evaluation = frame.new_evaluation
+            REPS_LOGGER.info("Repetition %d comptee : pic %.0f deg, montee %.1f s, maintien %.1f s, descente %.1f s, "
+                             "coude %.0f, tronc %.0f | %s", rep.rep_index, rep.peak_abduction_deg, rep.concentric_duration_sec,
+                             rep.hold_duration_sec, rep.eccentric_duration_sec, rep.min_elbow_angle_deg, rep.max_trunk_lean_deg,
+                             ", ".join(e.category for e in frame.new_evaluation.errors) or "conforme")
         return frame

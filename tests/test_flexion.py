@@ -269,6 +269,19 @@ def test_side_calibration_accepts_the_jitter_of_a_still_patient_and_refuses_real
     assert swinging.calibrator.status_code in (Cue.CAL_MOVED, Cue.CAL_HOLD_STILL)
 
 
+def test_a_counted_repetition_and_an_ignored_gesture_are_written_in_the_journal(caplog):
+    import logging
+    processor = flexion_processor()
+    run(processor, REST)
+    with caplog.at_level(logging.INFO, logger="mouvement"):
+        run(processor, [0.] * 5 + [40.] * 10 + [0.] * 40, start=2.)   # a wave of the arm: not a repetition
+        _, evaluations = run(processor, one_rep(), start=6.)        # a real one
+    lines = [r.getMessage() for r in caplog.records if r.name == "mouvement.reps"]
+    assert len(evaluations) == 1 and processor.rules_engine.session.total_repetitions == 1
+    assert sum(line.startswith("Geste ignore") for line in lines) == 1
+    assert sum(line.startswith("Repetition 1 comptee : pic ") for line in lines) == 1
+
+
 def test_side_calibration_writes_its_spread_in_the_journal(caplog):
     import logging
     processor = flexion_processor()

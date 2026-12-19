@@ -6,10 +6,20 @@ phases of rehabilitation exercises while preventing jitter from triggering false
 
 from dataclasses import dataclass, field
 from enum import Enum
+import logging
 import math
 from typing import Optional, Tuple
 
 from src.geometry import calculate_trajectory_smoothness
+
+# A gesture is an exercise attempt, and counts, only when it goes a fair way up and lasts. Anything
+# less (scratching, waving, adjusting the camera) crosses the rising threshold and comes back, but is
+# not a repetition: it is ignored, not counted and not judged. A patient who cannot reach the target
+# still counts: the minimum peak follows the plan's own thresholds (default 32 -> 80: 51 degrees).
+ATTEMPT_PEAK_SHARE = .4   # of the way from the rising threshold to the minimum target
+ATTEMPT_MIN_SEC = 1.0     # total time of the movement (rise + hold + descent)
+
+LOGGER = logging.getLogger("mouvement.reps")  # under "mouvement": it reaches the journal file
 
 
 class ExercisePhase(str, Enum):
@@ -64,8 +74,14 @@ class RepetitionStateMachine:
         # Measures the camera view cannot see at all (side-on: "derive 3D"): never counted missing.
         self.unmeasured = frozenset()
         self.completed_reps = []
+        self.ignored_gestures = 0
         self._rep_counter = 0
         self.reset_current_rep()
+
+    @property
+    def min_attempt_peak_deg(self):
+        """The lowest peak of a gesture that counts as an attempt."""
+        return self.rising_start_deg + ATTEMPT_PEAK_SHARE * (self.target_min_deg - self.rising_start_deg)
 
     @property
     def rep_count(self):
@@ -92,6 +108,7 @@ class RepetitionStateMachine:
     def reset_all(self):
         self.reset_current_rep()
         self.completed_reps.clear()
+        self.ignored_gestures = 0
         self._rep_counter = 0
 
     def set_arm(self, arm):
@@ -166,6 +183,13 @@ class RepetitionStateMachine:
         return None
 
     def _complete(self):
+        total = sum(self._durations.values())
+        if self._current_peak_angle < self.min_attempt_peak_deg or total < ATTEMPT_MIN_SEC:
+            self.ignored_gestures += 1
+            LOGGER.info("Geste ignore (pas une repetition) : pic %.0f deg (minimum %.0f), duree %.1f s (minimum %.1f)",
+                        self._current_peak_angle, self.min_attempt_peak_deg, total, ATTEMPT_MIN_SEC)
+            self.reset_current_rep()
+            return None
         self._rep_counter += 1
         fluidity = None
         if (len(self._trajectory_times) >= 5 and

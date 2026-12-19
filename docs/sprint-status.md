@@ -429,3 +429,21 @@ where the hip and the elbow are inferred and jitter more:
 A real movement is still refused (a test swings the arm between 0 and 20 degrees).
 Each finished window writes its spread to the journal (logger `mouvement.calibration`): number of frames,
 trunk, angle and lean spreads with their limits; a restart for a raised arm or a lean writes its value.
+
+## Only real repetitions are counted
+
+Before, any gesture of the arm that crossed the rising threshold (32 degrees) and came back under the rest
+threshold (25) was one repetition: scratching, waving or adjusting the camera added 1 to the counter, to be
+judged "range too small" afterwards. Now a gesture must also peak at 40% of the way from the rising threshold
+to the minimum target (51 degrees with the default 32 -> 80; it follows the plan's own thresholds, so a stiff
+shoulder with a lower target still counts) and last at least 1 s in all. Anything less is ignored: not counted,
+not numbered, not judged, and Willy says nothing. `RepetitionStateMachine.ignored_gestures` counts them.
+An honest attempt that stops short of the target (for instance 60 degrees) still counts and is judged.
+The journal gets one line per counted repetition (peak, rise, hold, descent, elbow, trunk, errors) and one per
+ignored gesture (logger `mouvement.reps`).
+
+Two tests were adapted to the new rule, with the same assertions:
+- `test_short_gap_does_not_earn_hold_time_or_clean_result`: its movement lasted 0.6 s; it now lasts 1.8 s (same
+  0.3 s gap).
+- `test_the_app_runs_with_the_camera_thread`: the fake camera squeezed the video clock to 12 ms a frame, so a
+  repetition lasted a third of a patient's; the wait stays real, the clock is the 30 fps it announces.
