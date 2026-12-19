@@ -281,6 +281,21 @@ EN = {
     "+ Ajouter « Les deux bras »": "+ Add “Both arms”",
     "Regardez le modèle 3D, choisissez vos répétitions puis cliquez sur « J'ai compris »." :
         "Watch the 3D model, choose your repetitions, then click “I understand”.",
+    "Première séance · Maintenez 1 s à votre maximum pour l'enregistrer":
+        "First session · Hold 1 s at your max to record it",
+    "Record précédent": "Previous best",
+    "Levez à votre rythme": "Raise at your own pace",
+    "Montez sans douleur puis maintenez un instant à votre maximum.":
+        "Raise comfortably and hold briefly at your maximum.",
+    "Enregistré ! Redescendez": "Recorded! Lower down",
+    "Maximum enregistré : redescendez doucement jusqu’au repos.":
+        "Maximum recorded: lower smoothly back to rest.",
+    "Maintenez un instant": "Hold steady",
+    "Gardez le bras immobile pour enregistrer votre maximum.":
+        "Hold still briefly to record your maximum.",
+    "Votre maximum du jour": "Today's maximum",
+    "Levez sans douleur jusqu'à votre maximum, tenez 1 s, puis redescendez.":
+        "Raise to your pain-free max, hold 1 s to record, then lower down.",
     "J'ai compris — Commencer": "I understand — Start",
     "Prêt — Exercice suivant": "Ready — Next exercise",
     "Passer cet exercice": "Skip this exercise",
@@ -325,6 +340,17 @@ _PATTERNS = [
      lambda m: f"3D Demonstration · {tr(m.group(1), 'en')}"),
     (re.compile(r"^Bravo pour l'exercice (\d+) ! Prêt pour celui-ci \?$"),
      r"Great job on exercise \1! Ready for this one?"),
+    (re.compile(r"^Record précédent : (\d+°) · Objectif : aller un peu plus haut$"),
+     r"Previous best: \1 · Goal: go a little higher"),
+    (re.compile(r"^Nouveau record : \+(\d+°) \(vs (\d+°)\)$"),
+     r"New best: +\1 (vs \2)"),
+    (re.compile(r"^Séance précédente : (\d+°)$"),
+     r"Previous session: \1"),
+    (re.compile(r"^Préc\. (\d+°)$"), r"Prev \1"),
+    (re.compile(r"^Préc\. (\d+°) · (\d+°) \(\+(\d+°)\)$"), r"Prev \1 · \2 (+\3)"),
+    (re.compile(r"^Préc\. (\d+°) · (\d+°)$"), r"Prev \1 · \2"),
+    (re.compile(r"^Max (\d+°) · (\d+°)$"), r"Best \1 · \2"),
+    (re.compile(r"^Max séance (\d+°)$"), r"Session best \1"),
 ]
 
 

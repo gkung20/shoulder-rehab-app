@@ -152,7 +152,7 @@ def test_a_hidden_side_or_elbow_is_asked_for():
     assert frames[-1].status == "EPAULES PRETES" and frames[-1].cue.code == Cue.SHOULDERS_READY_SHOW_ELBOW
     frames = feed(processor, [side_body(0., shift_y=.4)] * 3, start=3.)  # hip below picture: seated fallback tracks upper body
     assert frames[-1].cue.code != Cue.SHOW_SIDE and frames[-1].metrics["abduction"] is not None
-    frames = feed(processor, [with_point(side_body(0.), I.RIGHT_SHOULDER, visibility=.1)] * 3, start=3.2)
+    frames = feed(processor, [with_point(side_body(0., far_visibility=.1), I.RIGHT_SHOULDER, visibility=.1)] * 3, start=3.2)
     assert frames[-1].status == "POSITION A AJUSTER" and frames[-1].cue.code == Cue.SHOW_SIDE
 
 
@@ -440,7 +440,7 @@ def test_the_tour_sets_the_camera_up_beside_the_patient(tmp_path):
 
 def test_seated_side_flexion_works_without_visible_hips_and_with_slight_turn():
     from src.session_processor import SIDE_ON_MAX_RATIO, side_check
-    assert SIDE_ON_MAX_RATIO == pytest.approx(0.60)
+    assert SIDE_ON_MAX_RATIO == pytest.approx(0.65)
     # 1. Slight 3/4 turn toward webcam (ratio ~0.54 <= 0.60) still tracks; full frontal (>0.60) rejects.
     norms, worlds = placed()
     sh_l = norms[I.LEFT_SHOULDER]

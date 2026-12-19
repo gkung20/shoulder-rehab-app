@@ -143,7 +143,9 @@ def _demo_phase(elapsed: float, hold: float = 1.0) -> tuple[str, ExercisePhase]:
 def render_3d_stage(width: int, height: int, exercise_id: str, elapsed: float, *,
                     arm: str = "right", body_name: str | None = None,
                     target_range: tuple[float, float] = (80., 100.),
-                    hold: float = 1.0, language: str = "fr") -> np.ndarray:
+                    hold: float = 1.0, language: str = "fr",
+                    previous_best: float | None = None, progressive_rom: bool = True,
+                    seated: bool = False) -> np.ndarray:
     """Render an animated 3D MakeHuman demonstration frame with target slice & curved guide."""
     if body_name:
         use_body(body_name)
@@ -151,7 +153,7 @@ def render_3d_stage(width: int, height: int, exercise_id: str, elapsed: float, *
     # Dark teal studio backdrop so blue and pink 3D figures stand out cleanly.
     stage = np.zeros((height, width, 3), dtype=np.uint8)
     stage[:] = (42, 34, 26)  # BGR
-    target_mid = (target_range[0] + target_range[1]) / 2.
+    target_mid = (min(125., previous_best + 5.) if previous_best is not None else 90.) if progressive_rom else (target_range[0] + target_range[1]) / 2.
     angle = demonstration_angle(elapsed, target_mid, hold)
     side = side_facing(arm, True) if exercise.side_view else exercise_screen_side("both" if exercise.both_arms else arm, True)
     draw_silhouette(
@@ -166,6 +168,9 @@ def render_3d_stage(width: int, height: int, exercise_id: str, elapsed: float, *
         patient_angle=angle,
         ghost_angle=target_mid,
         lang=language,
+        progressive_rom=progressive_rom,
+        previous_best=previous_best,
+        seated=seated,
     )
     return stage
 
@@ -173,7 +178,8 @@ def render_3d_stage(width: int, height: int, exercise_id: str, elapsed: float, *
 def render_preview(program: GuidedProgram, profile, config, guide=None,
                    output_size: tuple[int, int] | None = None,
                    language: str = "fr", elapsed: float = 0.,
-                   speaking: bool = False) -> tuple[np.ndarray, list]:
+                   speaking: bool = False, previous_best: float | None = None,
+                   progressive_rom: bool = True) -> tuple[np.ndarray, list]:
     """Full-screen Exercise Preview with animated 3D demonstration, rep selector, and Start button."""
     width, height = output_size or CANVAS_SIZE
     if width <= 0 or height <= 0:
@@ -222,6 +228,7 @@ def render_preview(program: GuidedProgram, profile, config, guide=None,
         sw, sh, exercise.id, elapsed,
         arm=arm, body_name=profile.silhouette_body,
         target_range=target_range, hold=hold, language=language,
+        previous_best=previous_best, progressive_rom=progressive_rom,
     )
     canvas.paste(Image.fromarray(cv2.cvtColor(demo_bgr, cv2.COLOR_BGR2RGB)), (stage_box[0], stage_box[1]))
     p.text((sx0 + 22, sy0 + 16), tr(info["view"], language), 14, (200, 224, 218), True)
@@ -237,8 +244,17 @@ def render_preview(program: GuidedProgram, profile, config, guide=None,
     for bullet in info["bullets"]:
         y = p.wrap((rx0 + 28, y), f"• {tr(bullet, language)}", 520, 15, MUTED, max_lines=3) + 10
 
+    best_msg = (
+        f"Record précédent : {previous_best:.0f}° · Objectif : aller un peu plus haut"
+        if previous_best is not None
+        else "Première séance · Maintenez 1 s à votre maximum pour l'enregistrer"
+    )
+    p.rect((rx0 + 24, y, rx1 - 24, y + 36), fill=(235, 246, 243), outline=(176, 214, 206), radius=10)
+    p.text((rx0 + 38, y + 9), best_msg, 13, TEAL, True)
+    y += 42
+
     # Repetitions selector card inside the right column.
-    rep_top = max(y + 6, ry0 + 220)
+    rep_top = max(y + 4, ry0 + 226)
     p.rect((rx0 + 24, rep_top, rx1 - 24, rep_top + 114), fill=(244, 248, 247), outline=(206, 218, 215), radius=14)
     p.text((rx0 + 42, rep_top + 14), "Répétitions à faire", 14, MUTED, True)
     minus_box = (rx0 + 42, rep_top + 46, rx0 + 104, rep_top + 96)

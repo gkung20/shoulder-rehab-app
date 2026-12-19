@@ -118,9 +118,10 @@ class SessionSummary:
 class RulesEngine:
     """Biomechanical quality evaluator based on configurable clinical thresholds."""
 
-    def __init__(self, config: Optional[ExerciseConfig] = None):
+    def __init__(self, config: Optional[ExerciseConfig] = None, progressive_rom: bool = False):
         """Initialize RulesEngine with typed thresholds."""
         self.config = config if config is not None else ExerciseConfig.from_yaml()
+        self.progressive_rom = progressive_rom
         self.session = SessionSummary()
 
     def evaluate_live_frame(
@@ -157,13 +158,15 @@ class RulesEngine:
             return cue_feedback(Cue.READY_RAISE)
 
         elif current_phase == ExercisePhase.RISING:
+            if self.progressive_rom:
+                return cue_feedback(Cue.RISE_SLOWLY)
             if current_angle < self.config.abduction.target_min_deg - 10.0:
                 return cue_feedback(Cue.RISE_SLOWLY)
             else:
                 return cue_feedback(Cue.ALMOST_TARGET)
 
         elif current_phase == ExercisePhase.HOLD:
-            if current_angle > self.config.abduction.overshoot_warn_deg:
+            if not self.progressive_rom and current_angle > self.config.abduction.overshoot_warn_deg:
                 return cue_feedback(Cue.LOWER_A_LITTLE, FeedbackLevel.WARNING)
             return cue_feedback(Cue.HOLD_TARGET)
 
@@ -179,17 +182,18 @@ class RulesEngine:
         """
         errors: List[ClinicalError] = []
 
-        # 1. Target Range of Motion Check
-        if not rep.target_reached or rep.peak_abduction_deg < self.config.abduction.target_min_deg:
-            errors.append(ClinicalError(
-                category=ERR_INSUFFICIENT_ROM,
-                detail=f"Amplitude insuffisante : {rep.peak_abduction_deg:.1f} deg (cible : >={self.config.abduction.target_min_deg:.0f} deg)",
-            ))
-        elif rep.peak_abduction_deg > self.config.abduction.target_max_deg:
-            errors.append(ClinicalError(
-                category=ERR_OVERSHOOT_ROM,
-                detail=f"Elevation hors cible : {rep.peak_abduction_deg:.1f} deg (cible max : {self.config.abduction.target_max_deg:.0f} deg)",
-            ))
+        # 1. Target Range of Motion Check (fixed clinical target only; progressive ROM records peak)
+        if not self.progressive_rom:
+            if not rep.target_reached or rep.peak_abduction_deg < self.config.abduction.target_min_deg:
+                errors.append(ClinicalError(
+                    category=ERR_INSUFFICIENT_ROM,
+                    detail=f"Amplitude insuffisante : {rep.peak_abduction_deg:.1f} deg (cible : >={self.config.abduction.target_min_deg:.0f} deg)",
+                ))
+            elif rep.peak_abduction_deg > self.config.abduction.target_max_deg:
+                errors.append(ClinicalError(
+                    category=ERR_OVERSHOOT_ROM,
+                    detail=f"Elevation hors cible : {rep.peak_abduction_deg:.1f} deg (cible max : {self.config.abduction.target_max_deg:.0f} deg)",
+                ))
 
         # 2. Shoulder Shrug Compensation
         if rep.max_shrug_ratio > self.config.compensation.max_shrug_ratio:
@@ -205,8 +209,8 @@ class RulesEngine:
                 detail=f"Inclinaison du tronc excessive ({rep.max_trunk_lean_deg:.1f} deg > {self.config.compensation.max_trunk_lean_deg:.0f} deg)",
             ))
 
-        # 4. Elbow Flexion Compensation
-        if rep.min_elbow_angle_deg < self.config.compensation.min_elbow_angle_deg:
+        # 4. Elbow Flexion Compensation (only when wrist was observed)
+        if getattr(rep, "elbow_measured", True) and rep.min_elbow_angle_deg < self.config.compensation.min_elbow_angle_deg:
             errors.append(ClinicalError(
                 category=ERR_ELBOW_BENT,
                 detail=f"Coude plie pendant le geste ({rep.min_elbow_angle_deg:.1f} deg < {self.config.compensation.min_elbow_angle_deg:.0f} deg)",
@@ -234,11 +238,15 @@ class RulesEngine:
                 detail=f"Mouvement saccade ({rep.fluidity_score_pct:.1f}% < {self.config.compensation.min_fluidity_pct:.0f}%)",
             ))
 
-        # 7. Timing / Speed Controls
-        if rep.concentric_duration_sec < self.config.timing.min_concentric_time_sec:
+        # 7. Timing / Speed Controls (scale with active excursion above rest so low-ROM and wider profiles validate cleanly)
+        excursion = max(0.0, rep.peak_abduction_deg - self.config.abduction.rest_threshold_deg)
+        speed_scale = min(1.0, max(0.20, excursion / 55.0)) if self.progressive_rom else 1.0
+        min_rise = self.config.timing.min_concentric_time_sec * speed_scale
+        min_desc = self.config.timing.min_eccentric_time_sec * speed_scale
+        if rep.concentric_duration_sec < min_rise:
             errors.append(ClinicalError(
                 category=ERR_FAST_CONCENTRIC,
-                detail=f"Montee trop rapide ({rep.concentric_duration_sec:.1f}s < {self.config.timing.min_concentric_time_sec:.1f}s)",
+                detail=f"Montee trop rapide ({rep.concentric_duration_sec:.1f}s < {min_rise:.1f}s)",
             ))
 
         if rep.hold_duration_sec < self.config.timing.min_hold_time_sec:
@@ -247,10 +255,10 @@ class RulesEngine:
                 detail=f"Maintien au sommet trop bref ({rep.hold_duration_sec:.1f}s < {self.config.timing.min_hold_time_sec:.1f}s)",
             ))
 
-        if rep.eccentric_duration_sec < self.config.timing.min_eccentric_time_sec:
+        if rep.eccentric_duration_sec < min_desc:
             errors.append(ClinicalError(
                 category=ERR_FAST_ECCENTRIC,
-                detail=f"Descente trop rapide ({rep.eccentric_duration_sec:.1f}s < {self.config.timing.min_eccentric_time_sec:.1f}s)",
+                detail=f"Descente trop rapide ({rep.eccentric_duration_sec:.1f}s < {min_desc:.1f}s)",
             ))
 
         is_correct = not errors and not rep.missing_metrics

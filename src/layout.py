@@ -90,7 +90,7 @@ HOME_LANGUAGE_BUTTON = Rect(1060, 28, 1240, 80)
 HOME_REPLAY_BUTTON = Rect(820, 28, 1044, 80)
 HOME_SETTINGS_BUTTON = Rect(596, 28, 804, 80)
 HOME_RESULTS_BUTTON = Rect(404, 28, 584, 80)
-HOME_SILHOUETTE_BUTTON = Rect(956, 102, 1240, 146)
+HOME_SILHOUETTE_BUTTON = Rect(630, 724, 914, 772)
 HOME_PROGRAM_BUTTON = Rect(630, 650, 1010, 712)
 
 # --- Willy's tour spotlight zones (exercise screen) ---------------------------------------

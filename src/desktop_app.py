@@ -231,7 +231,10 @@ class ExerciseScreen(Screen):
             audio.silence()
         elif action in ("arm_left", "arm_right"):
             app.person_lock.reset()
-            app.processor.recalibrate("left" if action == "arm_left" else "right", app.now_sec)
+            arm = "left" if action == "arm_left" else "right"
+            app.processor.recalibrate(arm, app.now_sec)
+            app.processor.previous_best_deg = session_store.previous_best_peak(app.exercise.id, arm)[0]
+            app._best_announced = False
             audio.silence()
         elif action == "audio":
             audio.toggle()
@@ -265,9 +268,11 @@ class PreviewScreen(Screen):
         self.started_at = 0.
 
     def draw(self, app, output_size):
+        prev_best = session_store.previous_best_peak(app.program.current_id, app.profile.arm)[0] if app.program else None
         image, self.hit_boxes = render_preview(
             app.program, app.profile, app.config, app.guide, output_size,
             app.director.language, time.monotonic() - self.started_at, speaking=app.audio.mouth(),
+            previous_best=prev_best, progressive_rom=app.progressive_rom,
         )
         return image
 
@@ -454,7 +459,11 @@ class ResultsScreen(Screen):
         self.hit_boxes = []
 
     def draw(self, app, output_size):
-        image, self.hit_boxes = render_results(self.record, output_size, app.director.language, app.guide)
+        rec = self.record or {}
+        prev_best = session_store.previous_best_peak(
+            rec.get("exercise"), rec.get("arm"), exclude_started_at=rec.get("started_at"))[0]
+        image, self.hit_boxes = render_results(
+            self.record, output_size, app.director.language, app.guide, previous_best=prev_best)
         return image
 
     def action_at(self, app, point):
@@ -522,11 +531,15 @@ class App:
         self.args, self.config, self.profile = args, config, profile
         self.window = window or Window()
         accessibility.set_current(profile.accessibility())  # large text, contrast (Phase 10.2)
-        self.exercise = get_exercise(profile.exercise)  # the physio's choice (Phase 10.1)
+        self.exercise = get_exercise(getattr(args, "exercise", None) or profile.exercise)  # the chosen exercise
         shared_script().variant = self.exercise.variant  # Willy's wording: both arms, arm forward
         self.plan = profile.current_plan(self.exercise.apply(config), self.exercise.id)
-        self.processor = SessionProcessor(config, self.plan.arm or profile.arm or "right",
-                                          exercise=self.exercise, plan=self.plan)
+        self.progressive_rom = True
+        self._best_announced = False
+        arm = self.plan.arm or profile.arm or "right"
+        self.processor = SessionProcessor(config, arm, exercise=self.exercise, plan=self.plan,
+                                          progressive_rom=self.progressive_rom)
+        self.processor.previous_best_deg = session_store.previous_best_peak(self.exercise.id, self.processor.arm)[0]
         self.controls = PatientControls()
         self.mirror = True
         self.actions = deque()
@@ -825,8 +838,20 @@ class App:
         self.director.weekly_goal = self.plan.sessions_per_week  # the week's dots and badge (Phase 10.3)
         if args.skip_home:
             self.director.screen = "dashboard"
+            if getattr(args, "exercise", None) and not self.controls.silhouette:
+                self.controls.apply("silhouette")
         elif args.tour:
             self.director.replay_tour()
+        elif getattr(args, "exercise", None):
+            self.director.leave_home()
+            prog = GuidedProgram()
+            if self.exercise.id in prog.exercises:
+                prog.index = prog.exercises.index(self.exercise.id)
+            else:
+                prog = GuidedProgram(exercises=[self.exercise.id])
+            self.program = prog
+            self.set_exercise(self.exercise.id)
+            self.open_modal("preview")
         else:
             self.director.open()
         self.timings["ready"] = perf_counter() - started
@@ -1053,6 +1078,12 @@ class App:
             self.audio.speak_cue(analysis.cue)
         if analysis.new_evaluation and not director.coaching:
             self.audio.speak_evaluation(analysis.new_evaluation)
+            peak = getattr(getattr(analysis.new_evaluation, "metrics", None), "peak_abduction_deg", None)
+            prev = self.processor.previous_best_deg
+            if (self.progressive_rom and prev is not None and peak is not None
+                    and not self._best_announced and peak >= prev + 1.0):
+                self._best_announced = True
+                self.say_line("E6.17", n=max(1, round(peak - prev)))
         if analysis.new_evaluation and self.log is not None:
             self.log.add_rep(analysis.new_evaluation, self.now_sec - self._session_t0)
         if analysis.new_evaluation and self.safety is not None:
@@ -1224,6 +1255,8 @@ class App:
     # ----------------------------------------------------------------- helpers
     def begin_log(self):
         self.log = session_store.SessionLog.start(self.exercise.id, self.processor.arm, self.session_plan)
+        if self.progressive_rom:
+            self.log.plan["progressive_rom"] = True
         self._session_t0 = self.now_sec
 
     def save_session(self, partial=False):
@@ -1467,6 +1500,9 @@ class App:
 
     def new_processor(self):
         self._calibrations_seen = 0
+        self._best_announced = False
         arm = self.processor.arm if self.processor.arm in ("left", "right") else self.plan.arm or self.profile.arm or "right"
-        self.processor = SessionProcessor(self.config, arm, exercise=self.exercise, plan=self.plan)
+        self.processor = SessionProcessor(self.config, arm, exercise=self.exercise, plan=self.plan,
+                                          progressive_rom=self.progressive_rom)
+        self.processor.previous_best_deg = session_store.previous_best_peak(self.exercise.id, self.processor.arm)[0]
         self.processor.model_info = self.detector.model_info.copy()

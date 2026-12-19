@@ -840,8 +840,8 @@ E4.04:
 E4.05:
   moment: Hold done
   anim: nod
-  en: "Good hold! Lower slowly all the way down to count it."
-  fr: "C'est tenu ! Redescendez doucement tout en bas pour valider."
+  en: "Recorded! Lower your arm slowly."
+  fr: "Enregistré ! Redescendez le bras doucement."
 E4.06:
   moment: Lowering
   anim: calm
@@ -1053,6 +1053,11 @@ E6.16:
   forward:
     en: "I lost sight of you. Come back side-on to the camera to continue."
     fr: "Je ne vous vois plus bien. Revenez de profil devant la caméra pour continuer."
+E6.17:
+  moment: Patient beats their previous best peak angle
+  anim: cheer
+  en: "New personal best! Up {n} degrees from last session."
+  fr: "Nouveau record ! Plus {n} degrés qu'à la dernière séance."
 E6.05:
   moment: Sound turned off
   anim: idle

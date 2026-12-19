@@ -260,6 +260,18 @@ def _guidance(analysis,mode,processor,lang,sets,now):
         other=getattr(processor,"arm",None) == "both" or getattr(processor,"side_view",False)
         title=(shared_script().text(line_id,lang) if line_id and (lang == "en" or other) else spoken_french(analysis.cue))
         return title.split(".")[0], "Ajustez doucement la position, sans forcer.", "AJUSTEMENT"
+    if getattr(processor,"progressive_rom",False):
+        if analysis.phase == ExercisePhase.RISING:
+            return "Levez à votre rythme", "Montez sans douleur puis maintenez un instant à votre maximum.", "EN COURS"
+        if analysis.phase == ExercisePhase.HOLD:
+            if analysis.hold_seconds >= processor.config.timing.min_hold_time_sec:
+                return "Enregistré ! Redescendez", "Maximum enregistré : redescendez doucement jusqu’au repos.", "EN COURS"
+            return "Maintenez un instant", "Gardez le bras immobile pour enregistrer votre maximum.", "EN COURS"
+        if analysis.phase == ExercisePhase.LOWERING:
+            return "Redescendez tout en bas", "Revenez doucement au repos pour valider la répétition.", "EN COURS"
+        if analysis.status == "CADRAGE SERRE":
+            return "Montrez le haut du corps", "Gardez la tête, les épaules et le coude visibles à l'écran.", "CADRAGE SERRÉ"
+        return "Votre maximum du jour", "Levez sans douleur jusqu'à votre maximum, tenez 1 s, puis redescendez.", "EN COURS"
     if analysis.phase == ExercisePhase.RISING:
         return "Levez le bras", "Montez doucement jusqu'à la zone verte sur la silhouette.", "EN COURS"
     if analysis.phase == ExercisePhase.HOLD:
@@ -408,6 +420,9 @@ def _draw_angle_gauge(p,analysis,processor,mode,guidance_bottom):
     if mode != "running" or guidance_bottom > 274 or getattr(analysis,"status","") == "CALIBRATION":
         return
     abd=processor.config.abduction
+    progressive=getattr(processor,"progressive_rom",False)
+    prev_best=getattr(processor,"previous_best_deg",None)
+    sess_best=getattr(processor,"session_best_deg",0.)
     t_min,t_max=abd.target_min_deg,abd.target_max_deg
     raw=(analysis.metrics or {}).get("abduction")
     try:
@@ -416,10 +431,19 @@ def _draw_angle_gauge(p,analysis,processor,mode,guidance_bottom):
         prev=None
     if raw is None:
         angle=0. if prev is None else prev*.8
-        label=f"Cible {t_min:.0f}°–{t_max:.0f}°"
     else:
         angle=float(raw) if prev is None else prev+(float(raw)-prev)*.5
-        label=f"Cible {t_min:.0f}°–{t_max:.0f}° · {float(raw):.0f}°"
+    if progressive:
+        if prev_best is not None and raw is not None and float(raw) > prev_best:
+            label=f"Préc. {prev_best:.0f}° · {float(raw):.0f}° (+{float(raw)-prev_best:.0f}°)"
+        elif prev_best is not None:
+            label=f"Préc. {prev_best:.0f}°" + (f" · {float(raw):.0f}°" if raw is not None else "")
+        elif raw is not None:
+            label=f"Max {max(sess_best,float(raw)):.0f}° · {float(raw):.0f}°"
+        else:
+            label=f"Max séance {sess_best:.0f}°"
+    else:
+        label=f"Cible {t_min:.0f}°–{t_max:.0f}°" if raw is None else f"Cible {t_min:.0f}°–{t_max:.0f}° · {float(raw):.0f}°"
     try:
         _ANGLE_SMOOTH[processor]=angle
     except TypeError:
@@ -429,16 +453,26 @@ def _draw_angle_gauge(p,analysis,processor,mode,guidance_bottom):
     bar_top=y+18*p.text_scale
     left,right,bar_h=914,1236,9
     p.rect((left,bar_top,right,bar_top+bar_h),fill=(232,238,240),radius=5)
-    max_deg=120.
-    tx0=left+(right-left)*min(1.,t_min/max_deg)
-    tx1=left+(right-left)*min(1.,t_max/max_deg)
-    p.rect((tx0,bar_top,tx1,bar_top+bar_h),fill=(196,232,222),radius=3)
+    max_deg=150. if progressive else 120.
+    if progressive:
+        if prev_best is not None:
+            mx=left+(right-left)*min(1.,float(prev_best)/max_deg)
+            p.rect((mx-1,bar_top-2,mx+2,bar_top+bar_h+2),fill=(214,148,40),radius=1)
+    else:
+        tx0=left+(right-left)*min(1.,t_min/max_deg)
+        tx1=left+(right-left)*min(1.,t_max/max_deg)
+        p.rect((tx0,bar_top,tx1,bar_top+bar_h),fill=(196,232,222),radius=3)
     frac=min(1.,max(0.,angle/max_deg))
     if frac > .01:
         fill_x=left+(right-left)*frac
-        in_zone=t_min <= angle <= t_max
-        over=angle > abd.overshoot_warn_deg
-        bar_color=(220,132,42) if over else (46,164,104) if in_zone else TEAL
+        if progressive:
+            beat=prev_best is not None and angle >= prev_best
+            holding=getattr(analysis,"phase",None) == ExercisePhase.HOLD
+            bar_color=(46,164,104) if (beat or holding) else TEAL
+        else:
+            in_zone=t_min <= angle <= t_max
+            over=angle > abd.overshoot_warn_deg
+            bar_color=(220,132,42) if over else (46,164,104) if in_zone else TEAL
         p.rect((left,bar_top,max(left+8,fill_x),bar_top+bar_h),fill=bar_color,radius=5)
 
 

@@ -85,6 +85,7 @@ in the repository: pip installs them. Regenerate this table with
 | [python-dateutil](https://github.com/dateutil/dateutil) | 4.0.0 | BSD-3-Clause | Yes, keeping its licence notice |
 | [python-multipart](https://github.com/Kludex/python-multipart) | 0.0.33 | Apache-2.0 | Yes, keeping its licence notice |
 | **[pyttsx3](https://github.com/nateshmbhat/pyttsx3)** | 2.99 | MPL-2.0 | Yes; its own files stay MPL-2.0 if changed |
+| **[pywebview](https://pywebview.flowrl.com/)** | 6.2.1 | BSD-3-Clause | Yes, keeping its licence notice |
 | [pywin32](https://github.com/mhammond/pywin32) | 312 | Python Software Foundation License | Yes, keeping its licence notice |
 | [referencing](https://github.com/python-jsonschema/referencing) | 0.37.0 | MIT | Yes, keeping its licence notice |
 | **[reportlab](https://www.reportlab.com/)** | 5.1.0 | BSD License | Yes, keeping its licence notice |

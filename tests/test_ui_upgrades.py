@@ -1,14 +1,23 @@
 """Unit tests for smart silhouette pacing, pink/blue gender toggles, angle gauge, and transitions."""
+from dataclasses import replace as dc_replace
 import numpy as np
+import pytest
 
 from src.config import ExerciseConfig
 from src.dashboard import render_dashboard
 from src.home_screen import home_buttons
 from src.patient_controls import PatientControls, dashboard_action_at, patient_buttons
 from src.session_processor import FrameAnalysis, SessionProcessor
-from src.silhouette import FILL, FILL_FEMALE, SilhouetteGuide, body_palette
+from src.silhouette import FILL, FILL_FEMALE, SilhouetteGuide, body_palette, current_body, use_body
 from src.state_machine import ExercisePhase
 from tests.app_fakes import ScriptedWindow, make_app
+
+
+@pytest.fixture(autouse=True)
+def _restore_silhouette_body():
+    prev = current_body()
+    yield
+    use_body(prev)
 
 
 def test_smart_silhouette_waits_at_rest_then_paces_with_patient():
@@ -325,3 +334,90 @@ def test_long_compact_bubble_stays_docked_above_willy_and_out_of_camera():
     assert img[550, 720].tolist() == [50, 50, 50]
     # Compact bubble sits above Willy inside right sidebar (x=900..1250, y=340..432) -> white [255, 255, 255].
     assert img[390, 1100].tolist() == [255, 255, 255]
+
+
+def test_progressive_rom_elbow_only_wide_profile_and_session_improvement(tmp_path):
+    from src.cues import Cue
+    from src.exercise_preview import GuidedProgram, render_preview
+    from src.exercises import get_exercise
+    from src.geometry import PoseLandmarkIndex as I
+    from src.results_screen import render_results
+    from src.session_processor import repetition_log
+    from src.session_store import SessionLog, previous_best_peak, save_session
+    from src.synthetic_pose import side_body
+    from src.user_profile import Profile
+    from src.willy import WillyGuide
+    from tests.test_flexion import WIDTH, HEIGHT
+    from tests.test_session_processor import body
+
+    # 1. Post-accident low ROM (30 deg) with WRIST hidden (elbow-only): hold records max -> CORRECT.
+    cfg = ExerciseConfig.from_yaml()
+    for ex_id, make_pose in (("abduction", lambda a: body(a)), ("flexion", lambda a: side_body(a))):
+        proc = SessionProcessor(cfg, "right", exercise=get_exercise(ex_id), progressive_rom=True)
+        t = 0.0
+        for _ in range(95):
+            pts, w = make_pose(6.)
+            pts[I.RIGHT_WRIST] = dc_replace(pts[I.RIGHT_WRIST], x=1.25, visibility=0.0)
+            proc.process(pts, w, WIDTH, HEIGHT, t)
+            t += 1 / 30
+        assert proc.calibrator.calibrated_data.is_calibrated
+        # Smooth rise from 6 -> 30 deg over 1.2s, hold steady at 30 deg for 0.7s, lower to 6 deg over 1.0s.
+        traj = ([6 + 24 * i / 36 for i in range(36)]
+                + [30.0] * 21
+                + [30 - 24 * i / 30 for i in range(1, 31)])
+        evals, cues = [], []
+        for ang in traj:
+            pts, w = make_pose(ang)
+            pts[I.RIGHT_WRIST] = dc_replace(pts[I.RIGHT_WRIST], x=1.25, visibility=0.0)
+            fr = proc.process(pts, w, WIDTH, HEIGHT, t)
+            cues.append(fr.cue.code)
+            if fr.new_evaluation is not None:
+                evals.append(fr.new_evaluation)
+            t += 1 / 30
+        assert Cue.HOLD_DONE_LOWER in cues
+        assert len(evals) == 1 and evals[0].status_label == "CORRECT", (ex_id, evals[0].reasons)
+        assert 26.0 <= evals[0].metrics.peak_abduction_deg <= 34.0
+        assert repetition_log(evals[0])["coude_min_deg"] is None
+
+    # 2. Wider / heavier resting arm posture (28 deg rest) calibrates cleanly and counts a lift.
+    proc_wide = SessionProcessor(cfg, "right", progressive_rom=True)
+    t = 0.0
+    for _ in range(95):
+        pts, w = body(28.0)
+        proc_wide.process(pts, w, WIDTH, HEIGHT, t)
+        t += 1 / 30
+    assert proc_wide.calibrator.calibrated_data.is_calibrated
+    assert proc_wide.config.abduction.rest_threshold_deg >= 32.0
+    wide_evals = []
+    for ang in ([28 + 25 * i / 36 for i in range(36)] + [53.0] * 20 + [53 - 25 * i / 30 for i in range(1, 31)]):
+        fr = proc_wide.process(*body(ang), WIDTH, HEIGHT, t)
+        if fr.new_evaluation is not None:
+            wide_evals.append(fr.new_evaluation)
+        t += 1 / 30
+    assert len(wide_evals) == 1 and wide_evals[0].status_label == "CORRECT"
+
+    # 3. Session store remembers best per exercise -> displayed in Preview, Dashboard, and Results.
+    sdir = tmp_path / "sessions"
+    log1 = SessionLog.start("abduction", "right")
+    log1.plan["progressive_rom"] = True
+    log1.add_rep(evals[0], 3.0)
+    save_session(log1.record(), directory=sdir)
+    best, latest = previous_best_peak("abduction", "right", directory=sdir)
+    assert best == pytest.approx(30.0, abs=3.0) and latest == best
+    prof = Profile.load(tmp_path / "prog_profile.json")
+    for lang in ("fr", "en"):
+        p_img, _ = render_preview(GuidedProgram(), prof, cfg, WillyGuide(), language=lang, previous_best=best)
+        assert p_img.shape == (840, 1280, 3)
+        proc.previous_best_deg = best
+        d_img = render_dashboard(np.full((480, 640, 3), 60, np.uint8),
+                                 FrameAnalysis(0., metrics={"abduction": 35.}, status="SUIVI ACTIF", phase=ExercisePhase.HOLD),
+                                 proc, mode="running", silhouette=True, lang=lang)
+        assert d_img.shape == (840, 1280, 3)
+        r_img, _ = render_results(log1.record(), language=lang, previous_best=22.0)
+        assert r_img.shape == (840, 1280, 3)
+
+    # 4. CLI --exercise shortcut jumps straight to Exercise 2 (flexion).
+    import app_live_cv as cli
+    parser, parsed = cli.parse_args(["--exercise", "2", "--skip-home"])
+    assert cli.resolve_exercise_arg(parsed.exercise, parser) == "flexion"
+    assert cli.resolve_exercise_arg("flexion") == "flexion"

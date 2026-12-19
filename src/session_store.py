@@ -178,3 +178,26 @@ def load_sessions(directory=None, since=None):
 def last_session(directory=None):
     sessions = load_sessions(directory)
     return sessions[-1] if sessions else None
+
+
+def previous_best_peak(exercise, arm=None, directory=None, exclude_started_at=None):
+    """Return (all_time_best_deg, most_recent_best_deg) for prior saved sessions of `exercise`."""
+    best = None
+    latest = None
+    for record in load_sessions(directory):
+        if record.get("exercise") != exercise:
+            continue
+        if exclude_started_at and record.get("started_at") == exclude_started_at:
+            continue
+        if arm in ("left", "right") and record.get("arm") not in (arm, "both", None):
+            continue
+        val = (record.get("totals") or {}).get("best_peak_deg")
+        if val is None:
+            peaks = [r.get("peak_deg") for r in record.get("reps", []) if r.get("peak_deg") is not None]
+            val = max(peaks) if peaks else None
+        if val is None:
+            continue
+        val = float(val)
+        best = val if best is None else max(best, val)
+        latest = val
+    return best, latest
