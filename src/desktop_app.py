@@ -534,7 +534,9 @@ class App:
         self.exercise = get_exercise(getattr(args, "exercise", None) or profile.exercise)  # the chosen exercise
         shared_script().variant = self.exercise.variant  # Willy's wording: both arms, arm forward
         self.plan = profile.current_plan(self.exercise.apply(config), self.exercise.id)
-        self.progressive_rom = True
+        # The desktop app follows the physio's plan (targets, upper limit, results against them); the
+        # web app's 2-movement visit is the progressive-range protocol (src.app_backend).
+        self.progressive_rom = False
         self._best_announced = False
         arm = self.plan.arm or profile.arm or "right"
         self.processor = SessionProcessor(config, arm, exercise=self.exercise, plan=self.plan,

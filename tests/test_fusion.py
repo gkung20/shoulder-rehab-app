@@ -238,3 +238,12 @@ def test_the_web_check_in_states_the_safety_rules_and_never_waits_for_the_cdn():
     assert 'data-i18n="safetyRules"' in html and js.count("safetyRules:") == 2  # English and French
     cdn = [line for line in html.splitlines() if "<script" in line and "cdn.jsdelivr.net" in line]
     assert len(cdn) == 2 and all(" async " in line for line in cdn)
+
+
+def test_the_desktop_app_follows_the_physios_plan(monkeypatch, tmp_path):
+    """The physio settings set targets and an upper limit; the desktop app keeps evaluating against
+    them (Marwane), the web visit is the progressive protocol (Zakaria): both stay reachable."""
+    from tests.app_fakes import ScriptedWindow, make_app
+    app = make_app(monkeypatch, tmp_path, ScriptedWindow())
+    assert app.progressive_rom is False and app.processor.progressive_rom is False
+    assert app.processor.rules_engine.progressive_rom is False
