@@ -903,8 +903,8 @@ E5.03:
 E5.04:
   moment: Not fully measured
   anim: nod
-  en: "Movement {n} done, but part of your arm wasn't visible. Keep torso and elbow framed."
-  fr: "Répétition {n} incomplète. Gardez bien la tête, les épaules et le coude visibles."
+  en: "Movement {n} done. I couldn't check everything."
+  fr: "Répétition {n} terminée. Je n'ai pas pu tout vérifier."
   forward:  # arm raised forward, camera beside the patient (Phase 10.1)
     en: "Movement {n} counted, but incomplete. Keep your shoulder and elbow framed."
     fr: "Répétition {n} incomplète. Gardez bien votre épaule et votre coude visibles."
