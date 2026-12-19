@@ -200,3 +200,41 @@ def test_edge_uses_the_local_voice_at_once_after_a_network_failure(monkeypatch, 
         assert len(fetched) == 2 and said[-1] == "Well done."
     finally:
         engine.close()
+
+
+# ------------------------------------------------------------------ trap 10: the journal in the web flow
+
+
+def test_the_web_visits_measurements_reach_the_journal(monkeypatch, tmp_path):
+    """app_live_cv.main() starts the journal before choosing the UI; the web controller builds
+    its processor like this (progressive range, seated plan), in the same process."""
+    from src import app_log
+    from src.exercises import get_exercise
+    from src.session_processor import SessionProcessor
+    from src.user_profile import Plan
+    from tests.test_flexion import config
+    monkeypatch.setenv("MOUVEMENT_DATA_DIR", str(tmp_path))
+    journal = app_log.setup(console=False)
+    try:
+        processor = SessionProcessor(config(), "right", exercise=get_exercise("flexion"),
+                                     plan=Plan(exercise="flexion", seated=True, reps_per_set=2, sets=1),
+                                     progressive_rom=True)
+        feed(processor, hip_hidden(REST + one_rep(peak=40.)))
+        journal.handler.flush()
+        text = journal.path.read_text(encoding="utf-8")
+    finally:
+        app_log.stop()
+    assert "Repetition 1 comptee : pic 40 deg" in text and "reference vertical" in text
+    assert "Vue de profil" in text and "assis: verticale utilisee" in text  # Marwane's side-on log
+
+
+# ------------------------------------------------------------------ the default (web) UI: safety and offline
+
+
+def test_the_web_check_in_states_the_safety_rules_and_never_waits_for_the_cdn():
+    from pathlib import Path
+    ui = Path(__file__).resolve().parents[1] / "src" / "ui"
+    html, js = (ui / "index.html").read_text(encoding="utf-8"), (ui / "app.js").read_text(encoding="utf-8")
+    assert 'data-i18n="safetyRules"' in html and js.count("safetyRules:") == 2  # English and French
+    cdn = [line for line in html.splitlines() if "<script" in line and "cdn.jsdelivr.net" in line]
+    assert len(cdn) == 2 and all(" async " in line for line in cdn)

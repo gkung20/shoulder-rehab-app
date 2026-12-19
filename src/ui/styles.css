@@ -333,6 +333,7 @@ h2 { font-size: 23px; letter-spacing: -0.02em; margin-bottom: 6px; }
 .tone-good { color: var(--green); }
 .tone-warn { color: var(--amber); }
 .tone-bad { color: var(--coral); }
+.safety-note { color: var(--muted); font-size: 12px; line-height: 1.45; margin: -8px 0 14px; }
 .high-pain-alert {
   padding: 14px 16px; border-radius: 11px; background: var(--coral-soft); border: 1px solid #fecdd3;
   color: var(--coral); display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px;

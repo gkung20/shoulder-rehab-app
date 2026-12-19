@@ -93,12 +93,12 @@ in the repository: pip installs them. Regenerate this table with
 | [requests](https://github.com/psf/requests) | 2.34.2 | Apache Software License | Yes, keeping its licence notice |
 | [rpds-py](https://github.com/crate-py/rpds) | 2026.9.1 | MIT | Yes, keeping its licence notice |
 | **[sounddevice](https://pypi.org/project/sounddevice/)** | 0.5.6 | MIT | Yes, keeping its licence notice |
-| [starlette](https://github.com/Kludex/starlette) | 1.10.0 | BSD-3-Clause | Yes, keeping its licence notice |
+| **[starlette](https://github.com/Kludex/starlette)** | 1.10.0 | BSD-3-Clause | Yes, keeping its licence notice |
 | **[streamlit](https://github.com/streamlit/streamlit)** | 1.66.1 | Apache-2.0 | Yes, keeping its licence notice |
 | [typing_extensions](https://pypi.org/project/typing-extensions/) | 4.16.0 | PSF-2.0 | Yes, keeping its licence notice |
 | [tzdata](https://github.com/python/tzdata) | 2026.6 | Apache-2.0 | Yes, keeping its licence notice |
 | [urllib3](https://pypi.org/project/urllib3/) | 2.8.0 | MIT | Yes, keeping its licence notice |
-| [uvicorn](https://github.com/Kludex/uvicorn) | 0.54.0 | BSD-3-Clause | Yes, keeping its licence notice |
+| **[uvicorn](https://github.com/Kludex/uvicorn)** | 0.54.0 | BSD-3-Clause | Yes, keeping its licence notice |
 | [watchdog](https://github.com/gorakhargosh/watchdog/) | 6.0.0 | Apache Software License | Yes, keeping its licence notice |
 | [websockets](https://github.com/python-websockets/websockets) | 17.4 | BSD-3-Clause | Yes, keeping its licence notice |
 
@@ -136,6 +136,7 @@ in the repository: pip installs them. Regenerate this table with
 | Silhouette frames of the CC0 bodies, woman and man (2 × 33 PNG and their `silhouette.json`; seen side-on, 2 × 33 more, 13 Dec 2026) | `assets/silhouette/makehuman-female/`, `assets/silhouette/makehuman-male/`, `assets/silhouette/makehuman-female/side/`, `assets/silhouette/makehuman-male/side/` | Rendered by `tools/silhouette_frames/render_frames.py --body` (three.js r147, MIT; `--side` for the profile) from bodies built by `tools/silhouette_frames/makehuman_body.py` out of MakeHuman's base mesh, macro targets, default skeleton and skin weights ([makehumancommunity/makehuman](https://github.com/makehumancommunity/makehuman), folder `makehuman/data`, commit `a8bc2d5`, 26 Jun 2024) | **CC0 1.0** (checked 28 Nov 2026): MakeHuman's `LICENSE.md` (part C) and `LICENSE.ASSETS.md`; the header of `base.obj` and of every target ("explicitly released as CC0 in september 2020"); `"license": "CC0"` in `default.mhskel` and `default_weights.mhw`; MakeHuman's [licence page](https://static.makehumancommunity.org/about/license.html) ("All core assets are shared under Creative Commons, CC0") and [2020 FAQ](https://static.makehumancommunity.org/oldsite/faq/what_changed_regarding_the_license_in_2020.html) (base mesh, targets and proxies are CC0 graphical assets). No attribution required. MakeHuman's code (AGPL) is not used: our builder only reads its data files. | Yes | Yes |
 | MakeHuman's data (base mesh, targets, skeleton, weights) | Not in the repository: cloned only to re-render the frames | See the row above | CC0 1.0 | No | Yes |
 | `Male-low.OBJ` (and `body-2/male_body_files.zip`) | Marwane's Desktop, not in the repository | Downloaded; no licence found | Unknown | No | **B5** |
+| The web app's page (`index.html`, `app.js`, `styles.css`) | `src/ui` | The team's own code (Zakaria); at run time the page loads Lucide 0.469.0 (icons, ISC) and Chart.js 4.4.7 (MIT) from cdn.jsdelivr.net: nothing of theirs is in the repository, and offline the page works without the icons and the chart | The team's; Lucide ISC, Chart.js MIT | Yes (our files only) | Once the team picks a licence |
 | Rotation charts | `docs/img/rotation_sensitivity_*.png` | Made by `tools/rotation_sensitivity.py` | The team's | Yes | Once the team picks a licence |
 
 ## Keeping this up to date

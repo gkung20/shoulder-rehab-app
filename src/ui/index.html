@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mouvement · Shoulder Rehab Studio</title>
   <link rel="stylesheet" href="/static/styles.css" />
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <!-- async: offline or behind a firewall the page never waits for the CDN; app.js works without both -->
+  <script async src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js" onload="window.refreshIcons && refreshIcons()"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -187,6 +188,7 @@
               <span class="tone-warn" data-i18n="painMid">4–6 · Moderate</span>
               <span class="tone-bad" data-i18n="painHigh">7–10 · Severe</span>
             </div>
+            <p class="safety-note" data-i18n="safetyRules">Move gently, never into pain. Sharp pain, dizziness or shortness of breath: stop and press Pause. Your physiotherapist's advice comes first.</p>
 
             <div class="high-pain-alert hidden" id="highPainAlert">
               <div>
